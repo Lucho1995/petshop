@@ -1,0 +1,51 @@
+# Flask core
+Flask==3.1.1
+Flask-RESTful==0.3.10
+flask-cors==5.0.1
+
+# Database
+Flask-SQLAlchemy==3.1.1
+SQLAlchemy==2.0.41
+psycopg2-binary==2.9.10
+Flask-Migrate==4.1.0
+alembic==1.15.2
+
+# Auth
+Flask-JWT-Extended==4.7.1
+bcrypt==4.3.0
+
+# Serialization / Validation
+marshmallow==3.26.1
+marshmallow-sqlalchemy==1.4.2
+flask-marshmallow==1.3.0
+
+# Async tasks
+celery[redis]==5.5.2
+redis==5.3.0
+Flask-Caching==2.3.1
+
+# Azure
+azure-storage-blob==12.25.1
+azure-identity==1.21.0
+azure-keyvault-secrets==4.9.0
+azure-servicebus==7.14.1
+
+# Observability
+opentelemetry-api==1.33.1
+opentelemetry-sdk==1.33.1
+opentelemetry-instrumentation-flask==0.54b1
+prometheus-client==0.22.1
+
+# Security
+Flask-Limiter==3.12
+flask-talisman==1.1.0
+
+# Utils
+python-dotenv==1.1.0
+gunicorn==23.0.0
+
+# Testing
+pytest==8.4.0
+pytest-cov==6.2.1
+pytest-flask==1.3.0
+factory-boy==3.3.3

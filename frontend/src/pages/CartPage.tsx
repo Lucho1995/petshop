@@ -1,0 +1,132 @@
+import { useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Trash2, Minus, Plus, ShoppingBag } from "lucide-react";
+import toast from "react-hot-toast";
+import { cartApi } from "@/api/cart";
+import { useAppDispatch } from "@/store/hooks";
+import { setCart } from "@/store/cartSlice";
+import Button from "@/components/ui/Button";
+
+export default function CartPage() {
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const { data: cart, isLoading } = useQuery({
+    queryKey: ["cart"],
+    queryFn: () => cartApi.get(),
+    select: (res) => res.data,
+  });
+
+  useEffect(() => {
+    if (cart) dispatch(setCart(cart));
+  }, [cart, dispatch]);
+
+  const updateMutation = useMutation({
+    mutationFn: ({ itemId, quantity }: { itemId: string; quantity: number }) =>
+      cartApi.updateItem(itemId, quantity),
+    onSuccess: (res) => {
+      dispatch(setCart(res.data));
+      queryClient.invalidateQueries({ queryKey: ["cart"] });
+    },
+  });
+
+  const removeMutation = useMutation({
+    mutationFn: (itemId: string) => cartApi.removeItem(itemId),
+    onSuccess: (res) => {
+      dispatch(setCart(res.data));
+      queryClient.invalidateQueries({ queryKey: ["cart"] });
+      toast.success("Producto eliminado");
+    },
+  });
+
+  if (isLoading) {
+    return <div className="max-w-4xl mx-auto px-4 py-8 animate-pulse">Cargando carrito...</div>;
+  }
+
+  if (!cart || cart.items.length === 0) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-16 text-center">
+        <ShoppingBag className="w-16 h-16 text-gray-300 mx-auto" />
+        <h2 className="text-xl font-semibold text-gray-900 mt-4">Tu carrito está vacío</h2>
+        <p className="text-gray-500 mt-2">Explorá nuestros productos y agregá los que más te gusten.</p>
+        <Link to="/products">
+          <Button className="mt-6">Ver productos</Button>
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <h1 className="text-2xl font-bold text-gray-900 mb-6">Mi carrito ({cart.item_count} items)</h1>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="lg:col-span-2 space-y-4">
+          {cart.items.map((item) => (
+            <div key={item.id} className="bg-white rounded-lg border border-gray-200 p-4 flex gap-4">
+              <div className="w-20 h-20 bg-gray-100 rounded-lg shrink-0" />
+              <div className="flex-1 min-w-0">
+                <h3 className="font-medium text-gray-900 truncate">{item.product_name}</h3>
+                <p className="text-sm text-gray-500">{item.variant_name}</p>
+                <p className="text-sm text-gray-400">SKU: {item.sku}</p>
+                <p className="font-semibold text-primary-700 mt-1">${Number(item.price).toLocaleString("es-AR")}</p>
+              </div>
+              <div className="flex flex-col items-end gap-2">
+                <button
+                  onClick={() => removeMutation.mutate(item.id)}
+                  className="text-gray-400 hover:text-red-500 transition"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+                <div className="flex items-center border border-gray-300 rounded">
+                  <button
+                    onClick={() =>
+                      updateMutation.mutate({ itemId: item.id, quantity: item.quantity - 1 })
+                    }
+                    className="p-1 hover:bg-gray-100"
+                  >
+                    <Minus className="w-3 h-3" />
+                  </button>
+                  <span className="px-2 text-sm">{item.quantity}</span>
+                  <button
+                    onClick={() =>
+                      updateMutation.mutate({ itemId: item.id, quantity: item.quantity + 1 })
+                    }
+                    className="p-1 hover:bg-gray-100"
+                  >
+                    <Plus className="w-3 h-3" />
+                  </button>
+                </div>
+                <p className="text-sm font-medium">${item.subtotal.toLocaleString("es-AR")}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Summary */}
+        <div className="bg-white rounded-lg border border-gray-200 p-6 h-fit sticky top-20">
+          <h3 className="font-semibold text-gray-900 mb-4">Resumen</h3>
+          <div className="space-y-2 text-sm">
+            <div className="flex justify-between">
+              <span className="text-gray-500">Subtotal</span>
+              <span>${cart.total.toLocaleString("es-AR")}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">Envío</span>
+              <span className="text-gray-400">A calcular</span>
+            </div>
+          </div>
+          <div className="border-t border-gray-200 mt-4 pt-4 flex justify-between font-semibold">
+            <span>Total</span>
+            <span className="text-primary-700">${cart.total.toLocaleString("es-AR")}</span>
+          </div>
+          <Button className="w-full mt-4" size="lg" onClick={() => navigate("/checkout")}>
+            Continuar compra
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
