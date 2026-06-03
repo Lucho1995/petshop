@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { MapPin, Plus, Truck, CreditCard, ShieldCheck } from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { MapPin, Plus, Truck, CreditCard, ShieldCheck, Wallet } from "lucide-react";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { cartApi } from "@/api/cart";
-import { ordersApi } from "@/api/orders";
+import { checkoutApi } from "@/api/checkout";
+import type { PaymentMethodResponse, ShippingMethodResponse } from "@/api/checkout";
 import { usersApi } from "@/api/users";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
@@ -23,21 +24,74 @@ interface NewAddressForm {
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [selectedAddress, setSelectedAddress] = useState<string>("");
+  const [selectedShipping, setSelectedShipping] = useState<string>("");
+  const [selectedPayment, setSelectedPayment] = useState<string>("");
   const [showNewAddress, setShowNewAddress] = useState(false);
   const [notes, setNotes] = useState("");
   const [coupon, setCoupon] = useState("");
 
   const { register, handleSubmit, reset, formState: { errors } } = useForm<NewAddressForm>();
 
+  // Fetch cart
   const { data: cart, isLoading: cartLoading } = useQuery({
     queryKey: ["cart"],
     queryFn: () => cartApi.get().then((r) => r.data),
   });
 
+  // Fetch addresses
   const { data: addresses, isLoading: addrLoading, refetch: refetchAddresses } = useQuery({
     queryKey: ["addresses"],
     queryFn: () => usersApi.listAddresses().then((r) => r.data),
+  });
+
+  // Fetch shipping methods from backend
+  const { data: shippingMethods } = useQuery({
+    queryKey: ["checkout", "shipping-methods"],
+    queryFn: () => checkoutApi.getShippingMethods().then((r) => r.data),
+  });
+
+  // Fetch payment methods from backend
+  const { data: paymentMethods } = useQuery({
+    queryKey: ["checkout", "payment-methods"],
+    queryFn: () => checkoutApi.getPaymentMethods().then((r) => r.data),
+  });
+
+  // Create checkout session
+  const createCheckoutMutation = useMutation({
+    mutationFn: () => checkoutApi.create(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["checkout"] });
+    },
+  });
+
+  // Update checkout
+  const updateCheckoutMutation = useMutation({
+    mutationFn: (data: Record<string, string | null | undefined>) => checkoutApi.update(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["checkout"] });
+    },
+  });
+
+  // Complete checkout
+  const completeMutation = useMutation({
+    mutationFn: () => checkoutApi.complete(),
+    onSuccess: () => {
+      toast.success("¡Pedido creado con éxito!");
+      queryClient.invalidateQueries({ queryKey: ["cart"] });
+      navigate("/orders");
+    },
+    onError: () => {
+      toast.error("Error al confirmar el pedido");
+    },
+  });
+
+  // Fetch active checkout
+  const { data: checkout } = useQuery({
+    queryKey: ["checkout", "session"],
+    queryFn: () => checkoutApi.get().then((r) => r.data).catch(() => null),
+    enabled: !!cart && cart.items.length > 0,
   });
 
   const addAddressMutation = useMutation({
@@ -45,33 +99,78 @@ export default function CheckoutPage() {
       usersApi.addAddress({ ...data, label: "casa", country: "Argentina", is_default: false }),
     onSuccess: (res) => {
       refetchAddresses();
-      setSelectedAddress(res.data.id);
+      handleSelectAddress(res.data.id);
       setShowNewAddress(false);
       reset();
       toast.success("Dirección agregada");
     },
   });
 
-  const createOrderMutation = useMutation({
-    mutationFn: () =>
-      ordersApi.create({
-        shipping_address_id: selectedAddress,
-        notes: notes || undefined,
-        coupon_code: coupon || undefined,
-      }),
-    onSuccess: () => {
-      toast.success("¡Pedido creado con éxito!");
-      navigate(`/orders`);
-    },
-    onError: () => {
-      toast.error("Error al crear el pedido");
-    },
-  });
+  // Handlers that update checkout session
+  const handleSelectAddress = (id: string) => {
+    setSelectedAddress(id);
+    updateCheckoutMutation.mutate({ shipping_address_id: id });
+  };
+
+  const handleSelectShipping = (id: string) => {
+    setSelectedShipping(id);
+    updateCheckoutMutation.mutate({ shipping_method_id: id });
+  };
+
+  const handleSelectPayment = (id: string) => {
+    setSelectedPayment(id);
+    updateCheckoutMutation.mutate({ payment_method_id: id });
+  };
+
+  const handleApplyCoupon = () => {
+    if (coupon) {
+      updateCheckoutMutation.mutate({ coupon_code: coupon });
+      toast.success("Cupón aplicado");
+    }
+  };
+
+  const handleConfirm = () => {
+    // Ensure session exists, then update notes and complete
+    const doComplete = () => {
+      if (notes) {
+        updateCheckoutMutation.mutate({ notes }, {
+          onSuccess: () => completeMutation.mutate(),
+        });
+      } else {
+        completeMutation.mutate();
+      }
+    };
+
+    if (!checkout) {
+      createCheckoutMutation.mutate(undefined, {
+        onSuccess: () => {
+          // After creating, set all selections
+          updateCheckoutMutation.mutate({
+            shipping_address_id: selectedAddress,
+            shipping_method_id: selectedShipping,
+            payment_method_id: selectedPayment,
+            coupon_code: coupon || null,
+            notes: notes || null,
+          }, { onSuccess: () => completeMutation.mutate() });
+        },
+      });
+    } else {
+      doComplete();
+    }
+  };
 
   // Auto-select default address
   if (addresses && addresses.length > 0 && !selectedAddress) {
     const defaultAddr = addresses.find((a: Address) => a.is_default) ?? addresses[0];
     if (defaultAddr) setSelectedAddress(defaultAddr.id);
+  }
+
+  // Auto-select first shipping/payment method
+  if (shippingMethods && shippingMethods.length > 0 && !selectedShipping && shippingMethods[0]) {
+    setSelectedShipping(shippingMethods[0].id);
+  }
+  if (paymentMethods && paymentMethods.length > 0 && !selectedPayment && paymentMethods[0]) {
+    setSelectedPayment(paymentMethods[0].id);
   }
 
   if (cartLoading || addrLoading) {
@@ -96,10 +195,19 @@ export default function CheckoutPage() {
     return null;
   }
 
-  const subtotal = cart.total;
-  const shipping = 2500;
-  const tax = subtotal * 0.21;
-  const total = subtotal + shipping + tax;
+  // Use checkout totals if available, otherwise estimate from cart
+  const subtotal = checkout ? Number(checkout.subtotal) : cart.total;
+  const shippingCost = checkout ? Number(checkout.shipping_cost) : (
+    shippingMethods?.find((m) => m.id === selectedShipping)
+      ? Number(shippingMethods.find((m) => m.id === selectedShipping)!.base_cost)
+      : 0
+  );
+  const tax = checkout ? Number(checkout.tax_amount) : subtotal * 0.21;
+  const surcharge = checkout ? Number(checkout.surcharge_amount) : 0;
+  const discount = checkout ? Number(checkout.discount_amount) : 0;
+  const total = checkout ? Number(checkout.total) : subtotal + shippingCost + tax + surcharge - discount;
+
+  const canConfirm = selectedAddress && selectedShipping && selectedPayment;
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -108,11 +216,11 @@ export default function CheckoutPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left: Steps */}
         <div className="lg:col-span-2 space-y-6">
-          {/* Shipping Address */}
+          {/* 1. Shipping Address */}
           <div className="bg-white rounded-xl border border-gray-200 p-6">
             <div className="flex items-center gap-2 mb-4">
               <MapPin className="w-5 h-5 text-primary-600" />
-              <h2 className="text-lg font-semibold text-gray-900">Dirección de envío</h2>
+              <h2 className="text-lg font-semibold text-gray-900">1. Dirección de envío</h2>
             </div>
 
             {addresses && addresses.length > 0 ? (
@@ -131,7 +239,7 @@ export default function CheckoutPage() {
                       name="address"
                       value={addr.id}
                       checked={selectedAddress === addr.id}
-                      onChange={() => setSelectedAddress(addr.id)}
+                      onChange={() => handleSelectAddress(addr.id)}
                       className="mt-1 accent-primary-600"
                     />
                     <div>
@@ -218,41 +326,112 @@ export default function CheckoutPage() {
             )}
           </div>
 
-          {/* Shipping Method */}
+          {/* 2. Shipping Method */}
           <div className="bg-white rounded-xl border border-gray-200 p-6">
             <div className="flex items-center gap-2 mb-4">
               <Truck className="w-5 h-5 text-primary-600" />
-              <h2 className="text-lg font-semibold text-gray-900">Método de envío</h2>
+              <h2 className="text-lg font-semibold text-gray-900">2. Método de envío</h2>
             </div>
             <div className="space-y-3">
-              <label className="flex items-center justify-between p-4 border border-primary-500 bg-primary-50 rounded-lg cursor-pointer">
-                <div className="flex items-center gap-3">
-                  <input type="radio" name="shipping" defaultChecked className="accent-primary-600" />
-                  <div>
-                    <p className="font-medium text-gray-900">Envío estándar</p>
-                    <p className="text-sm text-gray-500">3-5 días hábiles</p>
-                  </div>
-                </div>
-                <span className="font-medium text-gray-900">${shipping.toLocaleString("es-AR")}</span>
-              </label>
-              <label className="flex items-center justify-between p-4 border border-gray-200 rounded-lg cursor-pointer hover:border-gray-300">
-                <div className="flex items-center gap-3">
-                  <input type="radio" name="shipping" className="accent-primary-600" />
-                  <div>
-                    <p className="font-medium text-gray-900">Envío express</p>
-                    <p className="text-sm text-gray-500">1-2 días hábiles</p>
-                  </div>
-                </div>
-                <span className="font-medium text-gray-900">${(4500).toLocaleString("es-AR")}</span>
-              </label>
+              {shippingMethods && shippingMethods.length > 0 ? (
+                shippingMethods.map((method: ShippingMethodResponse) => (
+                  <label
+                    key={method.id}
+                    className={`flex items-center justify-between p-4 border rounded-lg cursor-pointer transition ${
+                      selectedShipping === method.id
+                        ? "border-primary-500 bg-primary-50"
+                        : "border-gray-200 hover:border-gray-300"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="radio"
+                        name="shipping"
+                        checked={selectedShipping === method.id}
+                        onChange={() => handleSelectShipping(method.id)}
+                        className="accent-primary-600"
+                      />
+                      <div>
+                        <p className="font-medium text-gray-900">{method.name}</p>
+                        <p className="text-sm text-gray-500">
+                          {method.estimated_days_min}-{method.estimated_days_max} días hábiles
+                          {method.description && ` · ${method.description}`}
+                        </p>
+                        {method.free_shipping_threshold && (
+                          <p className="text-xs text-green-600 mt-0.5">
+                            Gratis en compras mayores a ${Number(method.free_shipping_threshold).toLocaleString("es-AR")}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <span className="font-medium text-gray-900">
+                      {Number(method.base_cost) === 0
+                        ? "Gratis"
+                        : `$${Number(method.base_cost).toLocaleString("es-AR")}`}
+                    </span>
+                  </label>
+                ))
+              ) : (
+                <p className="text-sm text-gray-500">Cargando métodos de envío...</p>
+              )}
             </div>
           </div>
 
-          {/* Notes & Coupon */}
+          {/* 3. Payment Method */}
+          <div className="bg-white rounded-xl border border-gray-200 p-6">
+            <div className="flex items-center gap-2 mb-4">
+              <Wallet className="w-5 h-5 text-primary-600" />
+              <h2 className="text-lg font-semibold text-gray-900">3. Medio de pago</h2>
+            </div>
+            <div className="space-y-3">
+              {paymentMethods && paymentMethods.length > 0 ? (
+                paymentMethods.map((method: PaymentMethodResponse) => (
+                  <label
+                    key={method.id}
+                    className={`flex items-center justify-between p-4 border rounded-lg cursor-pointer transition ${
+                      selectedPayment === method.id
+                        ? "border-primary-500 bg-primary-50"
+                        : "border-gray-200 hover:border-gray-300"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="radio"
+                        name="payment"
+                        checked={selectedPayment === method.id}
+                        onChange={() => handleSelectPayment(method.id)}
+                        className="accent-primary-600"
+                      />
+                      <div>
+                        <p className="font-medium text-gray-900">{method.name}</p>
+                        {method.description && (
+                          <p className="text-sm text-gray-500">{method.description}</p>
+                        )}
+                        {method.installments_available && method.installments_available.length > 1 && (
+                          <p className="text-xs text-primary-600 mt-0.5">
+                            Hasta {method.installments_available[method.installments_available.length - 1]} cuotas
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    {Number(method.surcharge_percent) > 0 && (
+                      <span className="text-xs text-gray-500">
+                        +{method.surcharge_percent}% recargo
+                      </span>
+                    )}
+                  </label>
+                ))
+              ) : (
+                <p className="text-sm text-gray-500">Cargando medios de pago...</p>
+              )}
+            </div>
+          </div>
+
+          {/* 4. Notes & Coupon */}
           <div className="bg-white rounded-xl border border-gray-200 p-6">
             <div className="flex items-center gap-2 mb-4">
               <CreditCard className="w-5 h-5 text-primary-600" />
-              <h2 className="text-lg font-semibold text-gray-900">Información adicional</h2>
+              <h2 className="text-lg font-semibold text-gray-900">4. Información adicional</h2>
             </div>
             <div className="space-y-4">
               <div>
@@ -279,7 +458,7 @@ export default function CheckoutPage() {
                     placeholder="CÓDIGO"
                     className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
-                  <Button variant="outline" size="sm" onClick={() => toast.success("Cupón aplicado")}>
+                  <Button variant="outline" size="sm" onClick={handleApplyCoupon}>
                     Aplicar
                   </Button>
                 </div>
@@ -314,16 +493,22 @@ export default function CheckoutPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Envío</span>
-                <span>${shipping.toLocaleString("es-AR")}</span>
+                <span>{shippingCost === 0 ? "Gratis" : `$${shippingCost.toLocaleString("es-AR")}`}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">IVA (21%)</span>
                 <span>${Math.round(tax).toLocaleString("es-AR")}</span>
               </div>
-              {coupon && (
+              {surcharge > 0 && (
+                <div className="flex justify-between text-orange-600">
+                  <span>Recargo financiero</span>
+                  <span>+${Math.round(surcharge).toLocaleString("es-AR")}</span>
+                </div>
+              )}
+              {discount > 0 && (
                 <div className="flex justify-between text-green-600">
-                  <span>Cupón ({coupon})</span>
-                  <span>-$0</span>
+                  <span>Descuento</span>
+                  <span>-${Math.round(discount).toLocaleString("es-AR")}</span>
                 </div>
               )}
             </div>
@@ -336,12 +521,18 @@ export default function CheckoutPage() {
             <Button
               className="w-full mt-6"
               size="lg"
-              disabled={!selectedAddress || createOrderMutation.isPending}
-              isLoading={createOrderMutation.isPending}
-              onClick={() => createOrderMutation.mutate()}
+              disabled={!canConfirm || completeMutation.isPending}
+              isLoading={completeMutation.isPending}
+              onClick={handleConfirm}
             >
               Confirmar pedido
             </Button>
+
+            {!canConfirm && (
+              <p className="mt-2 text-xs text-red-500 text-center">
+                Seleccioná dirección, envío y medio de pago
+              </p>
+            )}
 
             <div className="mt-4 flex items-center gap-2 text-xs text-gray-500">
               <ShieldCheck className="w-4 h-4 text-green-500" />

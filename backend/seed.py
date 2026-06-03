@@ -14,6 +14,7 @@ from app.products.models import Product, ProductVariant, ProductImage, Category
 from app.inventory.models import Inventory
 from app.orders.models import Order, OrderItem
 from app.reviews.models import Review
+from app.checkout.models import PaymentMethod, ShippingMethod
 
 app = create_app("development")
 
@@ -553,6 +554,114 @@ def seed():
                     reviews_created += 1
             db.session.commit()
             print(f"  ✓ {reviews_created} Reviews")
+
+        # --- Payment Methods ---
+        payment_methods_data = [
+            {
+                "code": "mercadopago_card",
+                "name": "Tarjeta de crédito (MercadoPago)",
+                "description": "Visa, Mastercard, AMEX. Hasta 12 cuotas.",
+                "provider": "mercadopago",
+                "sort_order": 1,
+                "surcharge_percent": Decimal("0"),
+                "installments_available": [1, 3, 6, 12],
+            },
+            {
+                "code": "mercadopago_debit",
+                "name": "Tarjeta de débito",
+                "description": "Pago directo con débito vía MercadoPago.",
+                "provider": "mercadopago",
+                "sort_order": 2,
+                "surcharge_percent": Decimal("0"),
+                "installments_available": [1],
+            },
+            {
+                "code": "transfer",
+                "name": "Transferencia bancaria",
+                "description": "Transferencia o CBU/CVU. 10% de descuento.",
+                "provider": "manual",
+                "sort_order": 3,
+                "surcharge_percent": Decimal("0"),
+                "installments_available": [1],
+            },
+            {
+                "code": "cash_on_delivery",
+                "name": "Pago contra entrega",
+                "description": "Pagás en efectivo al recibir el paquete.",
+                "provider": "manual",
+                "sort_order": 4,
+                "surcharge_percent": Decimal("5.00"),
+                "installments_available": [1],
+            },
+        ]
+
+        for pm_data in payment_methods_data:
+            pm = PaymentMethod.query.filter_by(code=pm_data["code"]).first()
+            if not pm:
+                pm = PaymentMethod(**pm_data)
+                db.session.add(pm)
+        db.session.commit()
+        print(f"  ✓ {len(payment_methods_data)} Payment Methods")
+
+        # --- Shipping Methods ---
+        shipping_methods_data = [
+            {
+                "code": "standard",
+                "name": "Envío estándar",
+                "description": "Entrega a domicilio",
+                "carrier": "correo_argentino",
+                "sort_order": 1,
+                "base_cost": Decimal("2500.00"),
+                "free_shipping_threshold": Decimal("50000.00"),
+                "estimated_days_min": 3,
+                "estimated_days_max": 5,
+                "max_weight_kg": 30.0,
+            },
+            {
+                "code": "express",
+                "name": "Envío express",
+                "description": "Entrega rápida a domicilio",
+                "carrier": "andreani",
+                "sort_order": 2,
+                "base_cost": Decimal("4500.00"),
+                "free_shipping_threshold": Decimal("80000.00"),
+                "estimated_days_min": 1,
+                "estimated_days_max": 2,
+                "max_weight_kg": 20.0,
+            },
+            {
+                "code": "same_day",
+                "name": "Envío en el día",
+                "description": "Solo CABA y GBA. Pedidos antes de las 12hs.",
+                "carrier": "own",
+                "sort_order": 3,
+                "base_cost": Decimal("6500.00"),
+                "free_shipping_threshold": None,
+                "estimated_days_min": 0,
+                "estimated_days_max": 0,
+                "max_weight_kg": 10.0,
+            },
+            {
+                "code": "pickup",
+                "name": "Retiro en sucursal",
+                "description": "Retirá gratis en nuestros puntos de entrega.",
+                "carrier": "oca",
+                "sort_order": 4,
+                "base_cost": Decimal("0"),
+                "free_shipping_threshold": None,
+                "estimated_days_min": 2,
+                "estimated_days_max": 4,
+                "max_weight_kg": 50.0,
+            },
+        ]
+
+        for sm_data in shipping_methods_data:
+            sm = ShippingMethod.query.filter_by(code=sm_data["code"]).first()
+            if not sm:
+                sm = ShippingMethod(**sm_data)
+                db.session.add(sm)
+        db.session.commit()
+        print(f"  ✓ {len(shipping_methods_data)} Shipping Methods")
 
         print("\n✅ Seed completado!")
         print("   - Admin: admin@petshop.com / admin123")

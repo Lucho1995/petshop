@@ -69,6 +69,7 @@ def _register_blueprints(app: Flask) -> None:
     from app.notifications.routes import notifications_bp
     from app.chat.routes import chat_bp
     from app.admin.routes import admin_bp
+    from app.checkout.routes import checkout_bp
     from app.shared.uploads import uploads_bp
 
     prefix = "/api/v1"
@@ -88,6 +89,7 @@ def _register_blueprints(app: Flask) -> None:
     app.register_blueprint(notifications_bp, url_prefix=f"{prefix}/notifications")
     app.register_blueprint(chat_bp, url_prefix=f"{prefix}/chat")
     app.register_blueprint(admin_bp, url_prefix=f"{prefix}/admin")
+    app.register_blueprint(checkout_bp, url_prefix=f"{prefix}/checkout")
     app.register_blueprint(uploads_bp, url_prefix=f"{prefix}/uploads")
 
 
