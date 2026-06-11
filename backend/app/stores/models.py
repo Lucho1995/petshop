@@ -13,6 +13,11 @@ class Store(BaseModel):
     banner_url = db.Column(db.String(500))
     is_active = db.Column(db.Boolean, default=True, nullable=False)
 
+    has_physical_store = db.Column(db.Boolean, default=False, nullable=False)
+    address = db.Column(db.String(500))
+    latitude = db.Column(db.Float)
+    longitude = db.Column(db.Float)
+
     seller = db.relationship("Seller", back_populates="stores")
     products = db.relationship("Product", back_populates="store", lazy="dynamic", cascade="all, delete-orphan")
 

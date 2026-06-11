@@ -49,26 +49,26 @@ export default function AdminOrdersPage() {
 
   return (
     <div className="p-8">
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">Pedidos</h1>
+      <h1 className="text-2xl font-bold text-white mb-6">Pedidos</h1>
 
-      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+      <div className="bg-surface-800 rounded-xl border border-surface-600 overflow-hidden">
         <table className="w-full">
-          <thead className="bg-gray-50 border-b border-gray-200">
+          <thead className="bg-surface-700 border-b border-surface-600">
             <tr>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Pedido</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Cliente</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Total</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Estado</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Fecha</th>
-              <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Cambiar estado</th>
+              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Pedido</th>
+              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Cliente</th>
+              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Total</th>
+              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Estado</th>
+              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Fecha</th>
+              <th className="px-6 py-3 text-xs font-medium text-gray-400 uppercase">Cambiar estado</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-200">
+          <tbody className="divide-y divide-surface-600">
             {isLoading ? (
               Array.from({ length: 5 }).map((_, i) => (
                 <tr key={i} className="animate-pulse">
                   {Array.from({ length: 6 }).map((_, j) => (
-                    <td key={j} className="px-6 py-4"><div className="h-4 bg-gray-200 rounded w-24" /></td>
+                    <td key={j} className="px-6 py-4"><div className="h-4 bg-surface-600 rounded w-24" /></td>
                   ))}
                 </tr>
               ))
@@ -78,13 +78,13 @@ export default function AdminOrdersPage() {
               </tr>
             ) : (
               data?.items?.map((order: AdminOrder) => (
-                <tr key={order.id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 text-sm font-medium text-gray-900">#{order.order_number}</td>
+                <tr key={order.id} className="hover:bg-surface-700">
+                  <td className="px-6 py-4 text-sm font-medium text-white">#{order.order_number}</td>
                   <td className="px-6 py-4">
-                    <p className="text-sm text-gray-900">{order.user_name}</p>
+                    <p className="text-sm text-gray-200">{order.user_name}</p>
                     <p className="text-xs text-gray-500">{order.user_email}</p>
                   </td>
-                  <td className="px-6 py-4 text-sm font-medium text-gray-900">
+                  <td className="px-6 py-4 text-sm font-medium text-primary-600">
                     ${Number(order.total).toLocaleString("es-AR")}
                   </td>
                   <td className="px-6 py-4">
@@ -101,7 +101,7 @@ export default function AdminOrdersPage() {
                       onChange={(e) =>
                         statusMutation.mutate({ id: order.id, status: e.target.value })
                       }
-                      className="text-xs border border-gray-300 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                      className="text-xs border border-surface-500 bg-surface-700 text-gray-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-primary-500"
                     >
                       {statusOptions.map((opt) => (
                         <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -117,9 +117,9 @@ export default function AdminOrdersPage() {
 
       {data?.pagination && data.pagination.pages > 1 && (
         <div className="flex justify-center gap-2 mt-6">
-          <button disabled={!data.pagination.has_prev} onClick={() => setPage(page - 1)} className="px-4 py-2 border border-gray-300 rounded-lg text-sm disabled:opacity-50">Anterior</button>
-          <span className="px-4 py-2 text-sm text-gray-600">{data.pagination.page} / {data.pagination.pages}</span>
-          <button disabled={!data.pagination.has_next} onClick={() => setPage(page + 1)} className="px-4 py-2 border border-gray-300 rounded-lg text-sm disabled:opacity-50">Siguiente</button>
+          <button disabled={!data.pagination.has_prev} onClick={() => setPage(page - 1)} className="px-4 py-2 border border-surface-500 text-gray-300 rounded-lg text-sm disabled:opacity-50">Anterior</button>
+          <span className="px-4 py-2 text-sm text-gray-400">{data.pagination.page} / {data.pagination.pages}</span>
+          <button disabled={!data.pagination.has_next} onClick={() => setPage(page + 1)} className="px-4 py-2 border border-surface-500 text-gray-300 rounded-lg text-sm disabled:opacity-50">Siguiente</button>
         </div>
       )}
     </div>

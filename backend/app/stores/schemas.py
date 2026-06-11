@@ -12,6 +12,10 @@ class StoreSchema(ma.Schema):
     logo_url = fields.String(dump_only=True)
     banner_url = fields.String(dump_only=True)
     is_active = fields.Boolean(dump_only=True)
+    has_physical_store = fields.Boolean()
+    address = fields.String()
+    latitude = fields.Float()
+    longitude = fields.Float()
     created_at = fields.DateTime(dump_only=True)
 
 

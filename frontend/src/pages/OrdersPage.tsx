@@ -26,16 +26,16 @@ export default function OrdersPage() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">Mis pedidos</h1>
+      <h1 className="text-2xl font-bold text-white mb-6">Mis pedidos</h1>
 
       {!data || data.items.length === 0 ? (
         <div className="text-center py-16">
-          <Package className="w-16 h-16 text-gray-300 mx-auto" />
-          <h2 className="text-xl font-semibold text-gray-900 mt-4">No tenés pedidos</h2>
-          <p className="text-gray-500 mt-2">Cuando realices una compra, tus pedidos aparecerán acá.</p>
+          <Package className="w-16 h-16 text-gray-600 mx-auto" />
+          <h2 className="text-xl font-semibold text-white mt-4">No tenés pedidos</h2>
+          <p className="text-gray-400 mt-2">Cuando realices una compra, tus pedidos aparecerán acá.</p>
           <Link
             to="/products"
-            className="inline-block mt-4 px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition"
+            className="inline-block mt-4 px-6 py-2 bg-primary-600 text-black font-semibold rounded-lg hover:bg-primary-700 transition"
           >
             Ver productos
           </Link>
@@ -48,11 +48,11 @@ export default function OrdersPage() {
               <Link
                 key={order.id}
                 to={`/orders/${order.id}`}
-                className="block bg-white rounded-lg border border-gray-200 p-4 hover:shadow-sm transition"
+                className="block bg-surface-800 rounded-lg border border-surface-600 p-4 hover:border-primary-600/30 transition"
               >
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="font-medium text-gray-900">Pedido #{order.order_number}</p>
+                    <p className="font-medium text-white">Pedido #{order.order_number}</p>
                     <p className="text-sm text-gray-500 mt-1">
                       {new Date(order.created_at).toLocaleDateString("es-AR")}
                     </p>
@@ -61,10 +61,10 @@ export default function OrdersPage() {
                     <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${status.color}`}>
                       {status.label}
                     </span>
-                    <p className="font-semibold text-gray-900">
+                    <p className="font-semibold text-gray-200">
                       ${Number(order.total).toLocaleString("es-AR")}
                     </p>
-                    <ChevronRight className="w-4 h-4 text-gray-400" />
+                    <ChevronRight className="w-4 h-4 text-gray-500" />
                   </div>
                 </div>
               </Link>

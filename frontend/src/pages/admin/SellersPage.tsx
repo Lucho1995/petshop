@@ -41,26 +41,26 @@ export default function AdminSellersPage() {
 
   return (
     <div className="p-8">
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">Vendedores</h1>
+      <h1 className="text-2xl font-bold text-white mb-6">Vendedores</h1>
 
-      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+      <div className="bg-surface-800 rounded-xl border border-surface-600 overflow-hidden">
         <table className="w-full">
-          <thead className="bg-gray-50 border-b border-gray-200">
+          <thead className="bg-surface-700 border-b border-surface-600">
             <tr>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Empresa</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">CUIT</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Responsable</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Estado</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Fecha</th>
-              <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Acciones</th>
+              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Empresa</th>
+              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">CUIT</th>
+              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Responsable</th>
+              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Estado</th>
+              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Fecha</th>
+              <th className="px-6 py-3 text-xs font-medium text-gray-400 uppercase">Acciones</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-200">
+          <tbody className="divide-y divide-surface-600">
             {isLoading ? (
               Array.from({ length: 5 }).map((_, i) => (
                 <tr key={i} className="animate-pulse">
                   {Array.from({ length: 6 }).map((_, j) => (
-                    <td key={j} className="px-6 py-4"><div className="h-4 bg-gray-200 rounded w-24" /></td>
+                    <td key={j} className="px-6 py-4"><div className="h-4 bg-surface-600 rounded w-24" /></td>
                   ))}
                 </tr>
               ))
@@ -70,11 +70,11 @@ export default function AdminSellersPage() {
               </tr>
             ) : (
               data?.items?.map((seller: AdminSeller) => (
-                <tr key={seller.id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 text-sm font-medium text-gray-900">{seller.business_name}</td>
+                <tr key={seller.id} className="hover:bg-surface-700">
+                  <td className="px-6 py-4 text-sm font-medium text-white">{seller.business_name}</td>
                   <td className="px-6 py-4 text-sm text-gray-500 font-mono">{seller.tax_id}</td>
                   <td className="px-6 py-4">
-                    <p className="text-sm text-gray-900">{seller.user_name}</p>
+                    <p className="text-sm text-gray-200">{seller.user_name}</p>
                     <p className="text-xs text-gray-500">{seller.user_email}</p>
                   </td>
                   <td className="px-6 py-4">
@@ -92,7 +92,7 @@ export default function AdminSellersPage() {
                       {!seller.is_approved && (
                         <button
                           onClick={() => approveMutation.mutate(seller.id)}
-                          className="p-1.5 rounded-lg text-green-500 hover:bg-green-50 transition"
+                          className="p-1.5 rounded-lg text-green-400 hover:bg-green-900/30 transition"
                           title="Aprobar"
                         >
                           <CheckCircle className="w-5 h-5" />
@@ -101,7 +101,7 @@ export default function AdminSellersPage() {
                       {seller.is_approved && (
                         <button
                           onClick={() => rejectMutation.mutate(seller.id)}
-                          className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 transition"
+                          className="p-1.5 rounded-lg text-red-400 hover:bg-red-900/30 transition"
                           title="Revocar"
                         >
                           <XCircle className="w-5 h-5" />
@@ -118,9 +118,9 @@ export default function AdminSellersPage() {
 
       {data?.pagination && data.pagination.pages > 1 && (
         <div className="flex justify-center gap-2 mt-6">
-          <button disabled={!data.pagination.has_prev} onClick={() => setPage(page - 1)} className="px-4 py-2 border border-gray-300 rounded-lg text-sm disabled:opacity-50">Anterior</button>
-          <span className="px-4 py-2 text-sm text-gray-600">{data.pagination.page} / {data.pagination.pages}</span>
-          <button disabled={!data.pagination.has_next} onClick={() => setPage(page + 1)} className="px-4 py-2 border border-gray-300 rounded-lg text-sm disabled:opacity-50">Siguiente</button>
+          <button disabled={!data.pagination.has_prev} onClick={() => setPage(page - 1)} className="px-4 py-2 border border-surface-500 text-gray-300 rounded-lg text-sm disabled:opacity-50">Anterior</button>
+          <span className="px-4 py-2 text-sm text-gray-400">{data.pagination.page} / {data.pagination.pages}</span>
+          <button disabled={!data.pagination.has_next} onClick={() => setPage(page + 1)} className="px-4 py-2 border border-surface-500 text-gray-300 rounded-lg text-sm disabled:opacity-50">Siguiente</button>
         </div>
       )}
     </div>

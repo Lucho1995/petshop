@@ -3,6 +3,8 @@ from flask import Blueprint, request, jsonify
 from app.shared.decorators import admin_required
 from app.shared.pagination import paginate
 from app.admin.services import AdminService
+from app.users.services import UserService
+from app.users.schemas import address_schema, addresses_schema
 from app.admin.schemas import (
     DashboardStatsSchema,
     AdminUserSchema,
@@ -10,7 +12,14 @@ from app.admin.schemas import (
     AdminProductSchema,
     AdminOrderSchema,
     AdminStoreSchema,
+    AdminUpdateStoreSchema,
     AdminSellerSchema,
+    AdminPaymentMethodSchema,
+    AdminCreatePaymentMethodSchema,
+    AdminShippingMethodSchema,
+    AdminCreateShippingMethodSchema,
+    AdminCountrySchema,
+    AdminProvinceSchema,
 )
 
 admin_bp = Blueprint("admin", __name__)
@@ -52,6 +61,37 @@ def update_user(user_id):
 def delete_user(user_id):
     AdminService.delete_user(user_id)
     return jsonify({"message": "User deactivated"})
+
+
+# --- User Addresses ---
+@admin_bp.route("/users/<user_id>/addresses")
+@admin_required
+def list_user_addresses(user_id):
+    addrs = UserService.list_addresses(user_id)
+    return jsonify(addresses_schema.dump(addrs))
+
+
+@admin_bp.route("/users/<user_id>/addresses", methods=["POST"])
+@admin_required
+def create_user_address(user_id):
+    data = address_schema.load(request.get_json())
+    addr = UserService.add_address(user_id, data)
+    return jsonify(address_schema.dump(addr)), 201
+
+
+@admin_bp.route("/users/<user_id>/addresses/<address_id>", methods=["PUT"])
+@admin_required
+def update_user_address(user_id, address_id):
+    data = address_schema.load(request.get_json(), partial=True)
+    addr = UserService.update_address(user_id, address_id, data)
+    return jsonify(address_schema.dump(addr))
+
+
+@admin_bp.route("/users/<user_id>/addresses/<address_id>", methods=["DELETE"])
+@admin_required
+def delete_user_address(user_id, address_id):
+    UserService.delete_address(user_id, address_id)
+    return jsonify({"message": "Address deleted"})
 
 
 # --- Products ---
@@ -100,6 +140,21 @@ def list_stores():
     return jsonify(paginate(query, AdminStoreSchema(many=True)))
 
 
+@admin_bp.route("/stores/<store_id>")
+@admin_required
+def get_store(store_id):
+    store = AdminService.get_store(store_id)
+    return jsonify(AdminStoreSchema().dump(store))
+
+
+@admin_bp.route("/stores/<store_id>", methods=["PUT"])
+@admin_required
+def update_store(store_id):
+    data = AdminUpdateStoreSchema().load(request.get_json(), partial=True)
+    store = AdminService.update_store(store_id, data)
+    return jsonify(AdminStoreSchema().dump(store))
+
+
 @admin_bp.route("/stores/<store_id>/toggle", methods=["POST"])
 @admin_required
 def toggle_store(store_id):
@@ -127,3 +182,158 @@ def approve_seller(seller_id):
 def reject_seller(seller_id):
     seller = AdminService.reject_seller(seller_id)
     return jsonify(AdminSellerSchema().dump(seller))
+
+
+# --- Payment Methods ---
+@admin_bp.route("/payment-methods")
+@admin_required
+def list_payment_methods():
+    query = AdminService.list_payment_methods()
+    return jsonify(paginate(query, AdminPaymentMethodSchema(many=True)))
+
+
+@admin_bp.route("/payment-methods", methods=["POST"])
+@admin_required
+def create_payment_method():
+    data = AdminCreatePaymentMethodSchema().load(request.get_json())
+    pm = AdminService.create_payment_method(data)
+    return jsonify(AdminPaymentMethodSchema().dump(pm)), 201
+
+
+@admin_bp.route("/payment-methods/<pm_id>", methods=["PUT"])
+@admin_required
+def update_payment_method(pm_id):
+    data = AdminCreatePaymentMethodSchema().load(request.get_json(), partial=True)
+    pm = AdminService.update_payment_method(pm_id, data)
+    return jsonify(AdminPaymentMethodSchema().dump(pm))
+
+
+@admin_bp.route("/payment-methods/<pm_id>", methods=["DELETE"])
+@admin_required
+def delete_payment_method(pm_id):
+    AdminService.delete_payment_method(pm_id)
+    return jsonify({"message": "Payment method deactivated"})
+
+
+# --- Shipping Methods ---
+@admin_bp.route("/shipping-methods")
+@admin_required
+def list_shipping_methods():
+    query = AdminService.list_shipping_methods()
+    return jsonify(paginate(query, AdminShippingMethodSchema(many=True)))
+
+
+@admin_bp.route("/shipping-methods", methods=["POST"])
+@admin_required
+def create_shipping_method():
+    data = AdminCreateShippingMethodSchema().load(request.get_json())
+    sm = AdminService.create_shipping_method(data)
+    return jsonify(AdminShippingMethodSchema().dump(sm)), 201
+
+
+@admin_bp.route("/shipping-methods/<sm_id>", methods=["PUT"])
+@admin_required
+def update_shipping_method(sm_id):
+    data = AdminCreateShippingMethodSchema().load(request.get_json(), partial=True)
+    sm = AdminService.update_shipping_method(sm_id, data)
+    return jsonify(AdminShippingMethodSchema().dump(sm))
+
+
+@admin_bp.route("/shipping-methods/<sm_id>", methods=["DELETE"])
+@admin_required
+def delete_shipping_method(sm_id):
+    AdminService.delete_shipping_method(sm_id)
+    return jsonify({"message": "Shipping method deactivated"})
+
+
+# --- Shipping Zones ---
+@admin_bp.route("/shipping-methods/<sm_id>/zones")
+@admin_required
+def get_shipping_zones(sm_id):
+    zones = AdminService.get_shipping_method_zones(sm_id)
+    return jsonify(zones)
+
+
+@admin_bp.route("/shipping-methods/<sm_id>/zones", methods=["PUT"])
+@admin_required
+def update_shipping_zones(sm_id):
+    zones = request.get_json()
+    sm = AdminService.update_shipping_method_zones(sm_id, zones)
+    return jsonify(AdminShippingMethodSchema().dump(sm))
+
+
+# --- Countries ---
+@admin_bp.route("/countries")
+@admin_required
+def list_countries():
+    query = AdminService.list_countries()
+    return jsonify(paginate(query, AdminCountrySchema(many=True)))
+
+
+@admin_bp.route("/countries", methods=["POST"])
+@admin_required
+def create_country():
+    data = AdminCountrySchema().load(request.get_json())
+    country = AdminService.create_country(data)
+    return jsonify(AdminCountrySchema().dump(country)), 201
+
+
+@admin_bp.route("/countries/<country_id>")
+@admin_required
+def get_country(country_id):
+    country = AdminService.get_country(country_id)
+    return jsonify(AdminCountrySchema().dump(country))
+
+
+@admin_bp.route("/countries/<country_id>", methods=["PUT"])
+@admin_required
+def update_country(country_id):
+    data = AdminCountrySchema().load(request.get_json(), partial=True)
+    country = AdminService.update_country(country_id, data)
+    return jsonify(AdminCountrySchema().dump(country))
+
+
+@admin_bp.route("/countries/<country_id>", methods=["DELETE"])
+@admin_required
+def delete_country(country_id):
+    AdminService.delete_country(country_id)
+    return jsonify({"message": "Country deleted"})
+
+
+# --- Provinces ---
+@admin_bp.route("/provinces")
+@admin_required
+def list_provinces():
+    country_id = request.args.get("country_id")
+    query = AdminService.list_provinces(country_id)
+    return jsonify(paginate(query, AdminProvinceSchema(many=True)))
+
+
+@admin_bp.route("/provinces", methods=["POST"])
+@admin_required
+def create_province():
+    data = AdminProvinceSchema().load(request.get_json())
+    province = AdminService.create_province(data)
+    return jsonify(AdminProvinceSchema().dump(province)), 201
+
+
+@admin_bp.route("/provinces/<province_id>")
+@admin_required
+def get_province(province_id):
+    province = AdminService.get_province(province_id)
+    return jsonify(AdminProvinceSchema().dump(province))
+
+
+@admin_bp.route("/provinces/<province_id>", methods=["PUT"])
+@admin_required
+def update_province(province_id):
+    data = AdminProvinceSchema().load(request.get_json(), partial=True)
+    province = AdminService.update_province(province_id, data)
+    return jsonify(AdminProvinceSchema().dump(province))
+
+
+@admin_bp.route("/provinces/<province_id>", methods=["DELETE"])
+@admin_required
+def delete_province(province_id):
+    AdminService.delete_province(province_id)
+    return jsonify({"message": "Province deleted"})

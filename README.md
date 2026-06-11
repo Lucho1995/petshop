@@ -1,6 +1,6 @@
 # PetShop Marketplace
 
-Marketplace especializado en mascotas. Arquitectura modular con Flask + React + PostgreSQL + Redis, desplegable en Azure Kubernetes Service (AKS).
+Marketplace especializado en mascotas. Arquitectura modular con Flask + React + PostgreSQL + Redis, desplegable en AWS (EKS).
 
 ## Stack
 
@@ -10,8 +10,9 @@ Marketplace especializado en mascotas. Arquitectura modular con Flask + React + 
 | **Frontend** | React 19, TypeScript, Vite, TailwindCSS v4, Redux Toolkit, React Query |
 | **Database** | PostgreSQL 16 |
 | **Cache/Queue** | Redis 7 |
-| **Storage** | Azure Blob Storage |
-| **Deploy** | Docker, Kubernetes (AKS), Helm |
+| **Storage** | AWS S3 |
+| **Cloud** | AWS (S3, SNS/SQS, Secrets Manager, EKS) |
+| **Deploy** | Docker, Kubernetes (EKS), Helm |
 
 ## Project Structure
 
@@ -116,6 +117,92 @@ npm run dev
 cd backend
 pytest
 ```
+
+## CI/CD
+
+### Pipelines (GitHub Actions)
+
+| Workflow | Trigger | Description |
+|----------|---------|-------------|
+| `ci.yml` | PRs y push a `main` | Tests del backend (pytest + Postgres/Redis), lint y build del frontend, build de imágenes Docker |
+| `deploy.yml` | Push a `main` / manual | Build y push de imágenes a ECR, deploy con Helm a EKS, migraciones automáticas |
+
+### Required GitHub Secrets
+
+| Secret | Description |
+|--------|-------------|
+| `AWS_DEPLOY_ROLE_ARN` | ARN del rol IAM para OIDC (permisos: ECR push, EKS describe) |
+| `APP_SECRET_KEY` | Flask `SECRET_KEY` de producción |
+| `APP_JWT_SECRET_KEY` | JWT secret de producción |
+| `APP_DATABASE_URL` | URL de PostgreSQL (RDS) |
+| `APP_REDIS_URL` | URL de Redis (ElastiCache) |
+| `APP_CELERY_BROKER_URL` | Broker de Celery |
+| `APP_CELERY_RESULT_BACKEND` | Result backend de Celery |
+
+### AWS Prerequisites
+
+1. **ECR**: repositorios `petshop-api`, `petshop-worker`, `petshop-frontend`
+2. **EKS**: cluster `petshop` con AWS Load Balancer Controller instalado
+3. **IAM OIDC**: identity provider de GitHub Actions + rol con trust policy al repo, mapeado en el `aws-auth`/access entries del cluster
+4. **RDS PostgreSQL 16** y **ElastiCache Redis 7** accesibles desde el cluster
+
+### Helm Chart
+
+El chart vive en `helm/petshop/` (api, worker, frontend, ingress ALB, job de migraciones como pre-upgrade hook). Deploy manual:
+
+```bash
+helm upgrade --install petshop ./helm/petshop \
+  --namespace petshop --create-namespace \
+  --set image.registry=<account>.dkr.ecr.us-east-1.amazonaws.com \
+  --set image.tag=<tag> \
+  -f values-prod.yaml
+```
+
+### Dominio / URL de acceso
+
+El Ingress usa **routing por path** sobre un único host: el frontend responde en `/` y la API en `/api`. No se requiere dominio propio para probar:
+
+```bash
+# Obtener el DNS del ALB después del deploy
+kubectl get ingress petshop -n petshop \
+  -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'
+```
+
+- **Frontend**: `http://<alb-dns>/`
+- **API**: `http://<alb-dns>/api/v1`
+
+Para usar un dominio propio más adelante: crear un CNAME hacia el DNS del ALB, setear `ingress.host` en `values.yaml` y asociar un certificado ACM con la annotation `alb.ingress.kubernetes.io/certificate-arn`.
+
+> El upstream del proxy nginx del frontend es configurable vía la variable `API_UPSTREAM` (default `api:5000` para docker-compose; el chart de Helm la setea automáticamente al service de la API).
+
+## MCP Server (Model Context Protocol)
+
+The project includes an MCP server that exposes admin operations and database inspection as AI-consumable tools. This lets any MCP client (Windsurf, Claude Desktop, etc.) manage the backoffice conversationally.
+
+### Available Tools
+
+| Category | Tools |
+|----------|-------|
+| **Dashboard** | `dashboard_stats` |
+| **Users** | `list_users`, `get_user`, `update_user`, `deactivate_user` |
+| **Products** | `list_products`, `search_products`, `toggle_product`, `feature_product` |
+| **Orders** | `list_orders`, `get_order`, `update_order_status` |
+| **Stores** | `list_stores`, `toggle_store` |
+| **Sellers** | `list_sellers`, `approve_seller`, `reject_seller` |
+| **Database** | `inspect_tables`, `inspect_table`, `run_query`, `count_records` |
+| **Inventory** | `low_stock_alerts` |
+
+### Running the MCP Server
+
+```bash
+cd backend
+pip install -r requirements.txt
+python -m mcp_server
+```
+
+### Windsurf Integration
+
+The MCP config is already set in `.windsurf/mcp.json`. Restart Windsurf to pick it up.
 
 ## Architecture Decisions
 

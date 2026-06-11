@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { MapPin, Plus, Truck, CreditCard, ShieldCheck, Wallet } from "lucide-react";
@@ -8,6 +8,8 @@ import { cartApi } from "@/api/cart";
 import { checkoutApi } from "@/api/checkout";
 import type { PaymentMethodResponse, ShippingMethodResponse } from "@/api/checkout";
 import { usersApi } from "@/api/users";
+import { useAppDispatch } from "@/store/hooks";
+import { setCart as setCartState } from "@/store/cartSlice";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import type { Address } from "@/types";
@@ -25,20 +27,30 @@ interface NewAddressForm {
 export default function CheckoutPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const dispatch = useAppDispatch();
   const [selectedAddress, setSelectedAddress] = useState<string>("");
   const [selectedShipping, setSelectedShipping] = useState<string>("");
   const [selectedPayment, setSelectedPayment] = useState<string>("");
   const [showNewAddress, setShowNewAddress] = useState(false);
   const [notes, setNotes] = useState("");
   const [coupon, setCoupon] = useState("");
+  const [sessionCreated, setSessionCreated] = useState(false);
 
   const { register, handleSubmit, reset, formState: { errors } } = useForm<NewAddressForm>();
 
-  // Fetch cart
   const { data: cart, isLoading: cartLoading } = useQuery({
     queryKey: ["cart"],
     queryFn: () => cartApi.get().then((r) => r.data),
   });
+
+  useEffect(() => {
+    queryClient.refetchQueries({ queryKey: ["cart"] });
+  }, []);
+
+  // Keep Redux cart state in sync
+  useEffect(() => {
+    if (cart) dispatch(setCartState(cart));
+  }, [cart, dispatch]);
 
   // Fetch addresses
   const { data: addresses, isLoading: addrLoading, refetch: refetchAddresses } = useQuery({
@@ -92,7 +104,16 @@ export default function CheckoutPage() {
     queryKey: ["checkout", "session"],
     queryFn: () => checkoutApi.get().then((r) => r.data).catch(() => null),
     enabled: !!cart && cart.items.length > 0,
+    staleTime: 0,
   });
+
+  // Auto-create checkout session when cart has items and no session exists
+  useEffect(() => {
+    if (cart && cart.items.length > 0 && checkout === null && !sessionCreated && !createCheckoutMutation.isPending) {
+      setSessionCreated(true);
+      createCheckoutMutation.mutate();
+    }
+  }, [cart, checkout, sessionCreated]);
 
   const addAddressMutation = useMutation({
     mutationFn: (data: NewAddressForm) =>
@@ -177,13 +198,13 @@ export default function CheckoutPage() {
     return (
       <div className="max-w-5xl mx-auto px-4 py-8">
         <div className="animate-pulse space-y-6">
-          <div className="h-8 bg-gray-200 rounded w-48" />
+          <div className="h-8 bg-surface-600 rounded w-48" />
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div className="lg:col-span-2 space-y-4">
-              <div className="h-40 bg-gray-200 rounded-xl" />
-              <div className="h-40 bg-gray-200 rounded-xl" />
+              <div className="h-40 bg-surface-700 rounded-xl" />
+              <div className="h-40 bg-surface-700 rounded-xl" />
             </div>
-            <div className="h-60 bg-gray-200 rounded-xl" />
+            <div className="h-60 bg-surface-700 rounded-xl" />
           </div>
         </div>
       </div>
@@ -211,16 +232,16 @@ export default function CheckoutPage() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <h1 className="text-2xl font-bold text-gray-900 mb-8">Checkout</h1>
+      <h1 className="text-2xl font-bold text-white mb-8">Checkout</h1>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left: Steps */}
         <div className="lg:col-span-2 space-y-6">
           {/* 1. Shipping Address */}
-          <div className="bg-white rounded-xl border border-gray-200 p-6">
+          <div className="bg-surface-800 rounded-xl border border-surface-600 p-6">
             <div className="flex items-center gap-2 mb-4">
               <MapPin className="w-5 h-5 text-primary-600" />
-              <h2 className="text-lg font-semibold text-gray-900">1. Dirección de envío</h2>
+              <h2 className="text-lg font-semibold text-white">1. Dirección de envío</h2>
             </div>
 
             {addresses && addresses.length > 0 ? (
@@ -230,8 +251,8 @@ export default function CheckoutPage() {
                     key={addr.id}
                     className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition ${
                       selectedAddress === addr.id
-                        ? "border-primary-500 bg-primary-50"
-                        : "border-gray-200 hover:border-gray-300"
+                        ? "border-primary-600 bg-primary-50"
+                        : "border-surface-500 hover:border-gray-500"
                     }`}
                   >
                     <input
@@ -243,7 +264,7 @@ export default function CheckoutPage() {
                       className="mt-1 accent-primary-600"
                     />
                     <div>
-                      <p className="font-medium text-gray-900">
+                      <p className="font-medium text-gray-200">
                         {addr.street} {addr.number}
                         {addr.floor && `, Piso ${addr.floor}`}
                         {addr.apartment && ` ${addr.apartment}`}
@@ -252,7 +273,7 @@ export default function CheckoutPage() {
                         {addr.city}, {addr.state} - CP {addr.zip_code}
                       </p>
                       {addr.is_default && (
-                        <span className="inline-flex mt-1 text-xs bg-primary-100 text-primary-700 px-2 py-0.5 rounded">
+                        <span className="inline-flex mt-1 text-xs bg-primary-100 text-primary-600 px-2 py-0.5 rounded">
                           Predeterminada
                         </span>
                       )}
@@ -274,7 +295,7 @@ export default function CheckoutPage() {
             ) : (
               <form
                 onSubmit={handleSubmit((data) => addAddressMutation.mutate(data))}
-                className="mt-4 bg-gray-50 rounded-lg p-4 space-y-3"
+                className="mt-4 bg-surface-700 rounded-lg p-4 space-y-3"
               >
                 <div className="grid grid-cols-2 gap-3">
                   <Input
@@ -327,10 +348,10 @@ export default function CheckoutPage() {
           </div>
 
           {/* 2. Shipping Method */}
-          <div className="bg-white rounded-xl border border-gray-200 p-6">
+          <div className="bg-surface-800 rounded-xl border border-surface-600 p-6">
             <div className="flex items-center gap-2 mb-4">
               <Truck className="w-5 h-5 text-primary-600" />
-              <h2 className="text-lg font-semibold text-gray-900">2. Método de envío</h2>
+              <h2 className="text-lg font-semibold text-white">2. Método de envío</h2>
             </div>
             <div className="space-y-3">
               {shippingMethods && shippingMethods.length > 0 ? (
@@ -339,8 +360,8 @@ export default function CheckoutPage() {
                     key={method.id}
                     className={`flex items-center justify-between p-4 border rounded-lg cursor-pointer transition ${
                       selectedShipping === method.id
-                        ? "border-primary-500 bg-primary-50"
-                        : "border-gray-200 hover:border-gray-300"
+                        ? "border-primary-600 bg-primary-50"
+                        : "border-surface-500 hover:border-gray-500"
                     }`}
                   >
                     <div className="flex items-center gap-3">
@@ -352,19 +373,19 @@ export default function CheckoutPage() {
                         className="accent-primary-600"
                       />
                       <div>
-                        <p className="font-medium text-gray-900">{method.name}</p>
+                        <p className="font-medium text-gray-200">{method.name}</p>
                         <p className="text-sm text-gray-500">
                           {method.estimated_days_min}-{method.estimated_days_max} días hábiles
                           {method.description && ` · ${method.description}`}
                         </p>
                         {method.free_shipping_threshold && (
-                          <p className="text-xs text-green-600 mt-0.5">
+                          <p className="text-xs text-green-500 mt-0.5">
                             Gratis en compras mayores a ${Number(method.free_shipping_threshold).toLocaleString("es-AR")}
                           </p>
                         )}
                       </div>
                     </div>
-                    <span className="font-medium text-gray-900">
+                    <span className="font-medium text-gray-200">
                       {Number(method.base_cost) === 0
                         ? "Gratis"
                         : `$${Number(method.base_cost).toLocaleString("es-AR")}`}
@@ -378,10 +399,10 @@ export default function CheckoutPage() {
           </div>
 
           {/* 3. Payment Method */}
-          <div className="bg-white rounded-xl border border-gray-200 p-6">
+          <div className="bg-surface-800 rounded-xl border border-surface-600 p-6">
             <div className="flex items-center gap-2 mb-4">
               <Wallet className="w-5 h-5 text-primary-600" />
-              <h2 className="text-lg font-semibold text-gray-900">3. Medio de pago</h2>
+              <h2 className="text-lg font-semibold text-white">3. Medio de pago</h2>
             </div>
             <div className="space-y-3">
               {paymentMethods && paymentMethods.length > 0 ? (
@@ -390,8 +411,8 @@ export default function CheckoutPage() {
                     key={method.id}
                     className={`flex items-center justify-between p-4 border rounded-lg cursor-pointer transition ${
                       selectedPayment === method.id
-                        ? "border-primary-500 bg-primary-50"
-                        : "border-gray-200 hover:border-gray-300"
+                        ? "border-primary-600 bg-primary-50"
+                        : "border-surface-500 hover:border-gray-500"
                     }`}
                   >
                     <div className="flex items-center gap-3">
@@ -403,7 +424,7 @@ export default function CheckoutPage() {
                         className="accent-primary-600"
                       />
                       <div>
-                        <p className="font-medium text-gray-900">{method.name}</p>
+                        <p className="font-medium text-gray-200">{method.name}</p>
                         {method.description && (
                           <p className="text-sm text-gray-500">{method.description}</p>
                         )}
@@ -428,14 +449,14 @@ export default function CheckoutPage() {
           </div>
 
           {/* 4. Notes & Coupon */}
-          <div className="bg-white rounded-xl border border-gray-200 p-6">
+          <div className="bg-surface-800 rounded-xl border border-surface-600 p-6">
             <div className="flex items-center gap-2 mb-4">
               <CreditCard className="w-5 h-5 text-primary-600" />
-              <h2 className="text-lg font-semibold text-gray-900">4. Información adicional</h2>
+              <h2 className="text-lg font-semibold text-white">4. Información adicional</h2>
             </div>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-300 mb-1">
                   Notas del pedido (opcional)
                 </label>
                 <textarea
@@ -443,11 +464,11 @@ export default function CheckoutPage() {
                   onChange={(e) => setNotes(e.target.value)}
                   rows={2}
                   placeholder="Instrucciones especiales de entrega..."
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  className="w-full border border-surface-500 bg-surface-700 text-gray-200 placeholder:text-gray-500 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-300 mb-1">
                   Cupón de descuento
                 </label>
                 <div className="flex gap-2">
@@ -456,7 +477,7 @@ export default function CheckoutPage() {
                     value={coupon}
                     onChange={(e) => setCoupon(e.target.value.toUpperCase())}
                     placeholder="CÓDIGO"
-                    className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-primary-500"
+                    className="flex-1 border border-surface-500 bg-surface-700 text-gray-200 placeholder:text-gray-500 rounded-lg px-3 py-2 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
                   <Button variant="outline" size="sm" onClick={handleApplyCoupon}>
                     Aplicar
@@ -469,24 +490,24 @@ export default function CheckoutPage() {
 
         {/* Right: Order Summary */}
         <div className="space-y-6">
-          <div className="bg-white rounded-xl border border-gray-200 p-6 sticky top-20">
-            <h3 className="font-semibold text-gray-900 mb-4">Resumen del pedido</h3>
+          <div className="bg-surface-800 rounded-xl border border-surface-600 p-6 sticky top-20">
+            <h3 className="font-semibold text-white mb-4">Resumen del pedido</h3>
 
             <div className="space-y-3 mb-4 max-h-60 overflow-y-auto">
               {cart.items.map((item) => (
                 <div key={item.id} className="flex justify-between text-sm">
                   <div className="flex-1 min-w-0">
-                    <p className="text-gray-900 truncate">{item.product_name}</p>
+                    <p className="text-gray-200 truncate">{item.product_name}</p>
                     <p className="text-gray-500 text-xs">{item.variant_name} x{item.quantity}</p>
                   </div>
-                  <span className="font-medium text-gray-900 ml-2">
+                  <span className="font-medium text-gray-200 ml-2">
                     ${item.subtotal.toLocaleString("es-AR")}
                   </span>
                 </div>
               ))}
             </div>
 
-            <div className="border-t border-gray-200 pt-4 space-y-2 text-sm">
+            <div className="border-t border-surface-600 pt-4 space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-gray-500">Subtotal</span>
                 <span>${subtotal.toLocaleString("es-AR")}</span>
@@ -513,9 +534,9 @@ export default function CheckoutPage() {
               )}
             </div>
 
-            <div className="border-t border-gray-200 mt-4 pt-4 flex justify-between font-bold text-lg">
-              <span>Total</span>
-              <span className="text-primary-700">${Math.round(total).toLocaleString("es-AR")}</span>
+            <div className="border-t border-surface-600 mt-4 pt-4 flex justify-between font-bold text-lg">
+              <span className="text-white">Total</span>
+              <span className="text-primary-600">${Math.round(total).toLocaleString("es-AR")}</span>
             </div>
 
             <Button

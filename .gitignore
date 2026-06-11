@@ -32,3 +32,10 @@ htmlcov/
 
 # Docker
 *.log
+
+# IDE metadata
+.devin/
+.windsurf/
+
+# TypeScript
+*.tsbuildinfo

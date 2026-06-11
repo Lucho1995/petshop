@@ -1,0 +1,67 @@
+image:
+  registry: ""            # e.g. 123456789012.dkr.ecr.us-east-1.amazonaws.com
+  tag: latest
+  pullPolicy: IfNotPresent
+
+api:
+  repository: petshop-api
+  replicas: 2
+  port: 5000
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+worker:
+  repository: petshop-worker
+  replicas: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+frontend:
+  repository: petshop-frontend
+  replicas: 2
+  port: 80
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+ingress:
+  enabled: true
+  className: alb
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+  host: ""                # e.g. petshop.example.com
+
+# Non-sensitive config injected as env vars
+config:
+  FLASK_ENV: production
+  AWS_REGION: us-east-1
+  AWS_S3_BUCKET: petshop-images
+  CORS_ORIGINS: "*"
+
+# Sensitive values. In production prefer External Secrets Operator /
+# Secrets Store CSI driver pointing at AWS Secrets Manager.
+secrets:
+  SECRET_KEY: ""
+  JWT_SECRET_KEY: ""
+  DATABASE_URL: ""
+  REDIS_URL: ""
+  CELERY_BROKER_URL: ""
+  CELERY_RESULT_BACKEND: ""
+
+migrations:
+  enabled: true           # runs `flask db upgrade` as a Helm hook on install/upgrade

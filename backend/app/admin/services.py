@@ -6,6 +6,8 @@ from app.products.models import Product
 from app.orders.models import Order
 from app.stores.models import Store
 from app.sellers.models import Seller
+from app.checkout.models import PaymentMethod, ShippingMethod
+from app.locations.models import Country, Province
 from app.shared.errors import NotFoundError
 
 
@@ -120,6 +122,24 @@ class AdminService:
         return Store.query.order_by(Store.created_at.desc())
 
     @staticmethod
+    def get_store(store_id: str) -> Store:
+        store = Store.get_by_id(store_id)
+        if not store:
+            raise NotFoundError("Store not found")
+        return store
+
+    @staticmethod
+    def update_store(store_id: str, data: dict) -> Store:
+        store = Store.get_by_id(store_id)
+        if not store:
+            raise NotFoundError("Store not found")
+        for key, value in data.items():
+            if hasattr(store, key):
+                setattr(store, key, value)
+        store.save()
+        return store
+
+    @staticmethod
     def toggle_store(store_id: str) -> Store:
         store = Store.get_by_id(store_id)
         if not store:
@@ -150,3 +170,155 @@ class AdminService:
         seller.is_approved = False
         seller.save()
         return seller
+
+    # --- Payment Methods ---
+    @staticmethod
+    def list_payment_methods():
+        return PaymentMethod.query.order_by(PaymentMethod.sort_order, PaymentMethod.created_at.desc())
+
+    @staticmethod
+    def create_payment_method(data: dict) -> PaymentMethod:
+        pm = PaymentMethod(**data)
+        pm.save()
+        return pm
+
+    @staticmethod
+    def update_payment_method(pm_id: str, data: dict) -> PaymentMethod:
+        pm = PaymentMethod.get_by_id(pm_id)
+        if not pm:
+            raise NotFoundError("Payment method not found")
+        for key, value in data.items():
+            if hasattr(pm, key):
+                setattr(pm, key, value)
+        pm.save()
+        return pm
+
+    @staticmethod
+    def delete_payment_method(pm_id: str) -> None:
+        pm = PaymentMethod.get_by_id(pm_id)
+        if not pm:
+            raise NotFoundError("Payment method not found")
+        pm.is_active = False
+        pm.save()
+
+    # --- Shipping Methods ---
+    @staticmethod
+    def list_shipping_methods():
+        return ShippingMethod.query.order_by(ShippingMethod.sort_order, ShippingMethod.created_at.desc())
+
+    @staticmethod
+    def create_shipping_method(data: dict) -> ShippingMethod:
+        sm = ShippingMethod(**data)
+        sm.save()
+        return sm
+
+    @staticmethod
+    def update_shipping_method(sm_id: str, data: dict) -> ShippingMethod:
+        sm = ShippingMethod.get_by_id(sm_id)
+        if not sm:
+            raise NotFoundError("Shipping method not found")
+        for key, value in data.items():
+            if hasattr(sm, key):
+                setattr(sm, key, value)
+        sm.save()
+        return sm
+
+    @staticmethod
+    def delete_shipping_method(sm_id: str) -> None:
+        sm = ShippingMethod.get_by_id(sm_id)
+        if not sm:
+            raise NotFoundError("Shipping method not found")
+        sm.is_active = False
+        sm.save()
+
+    # --- Shipping Zones ---
+    @staticmethod
+    def get_shipping_method_zones(sm_id: str) -> list:
+        sm = ShippingMethod.get_by_id(sm_id)
+        if not sm:
+            raise NotFoundError("Shipping method not found")
+        return sm.zones or []
+
+    @staticmethod
+    def update_shipping_method_zones(sm_id: str, zones: list) -> ShippingMethod:
+        sm = ShippingMethod.get_by_id(sm_id)
+        if not sm:
+            raise NotFoundError("Shipping method not found")
+        sm.zones = zones
+        sm.save()
+        return sm
+
+    # --- Countries ---
+    @staticmethod
+    def list_countries():
+        return Country.query.order_by(Country.name)
+
+    @staticmethod
+    def get_country(country_id: str) -> Country:
+        country = Country.get_by_id(country_id)
+        if not country:
+            raise NotFoundError("Country not found")
+        return country
+
+    @staticmethod
+    def create_country(data: dict) -> Country:
+        country = Country(**data)
+        country.save()
+        return country
+
+    @staticmethod
+    def update_country(country_id: str, data: dict) -> Country:
+        country = Country.get_by_id(country_id)
+        if not country:
+            raise NotFoundError("Country not found")
+        for key, value in data.items():
+            if hasattr(country, key):
+                setattr(country, key, value)
+        country.save()
+        return country
+
+    @staticmethod
+    def delete_country(country_id: str) -> None:
+        country = Country.get_by_id(country_id)
+        if not country:
+            raise NotFoundError("Country not found")
+        country.delete()
+
+    # --- Provinces ---
+    @staticmethod
+    def list_provinces(country_id: str = None):
+        query = Province.query
+        if country_id:
+            query = query.filter_by(country_id=country_id)
+        return query.order_by(Province.name)
+
+    @staticmethod
+    def get_province(province_id: str) -> Province:
+        province = Province.get_by_id(province_id)
+        if not province:
+            raise NotFoundError("Province not found")
+        return province
+
+    @staticmethod
+    def create_province(data: dict) -> Province:
+        province = Province(**data)
+        province.save()
+        return province
+
+    @staticmethod
+    def update_province(province_id: str, data: dict) -> Province:
+        province = Province.get_by_id(province_id)
+        if not province:
+            raise NotFoundError("Province not found")
+        for key, value in data.items():
+            if hasattr(province, key):
+                setattr(province, key, value)
+        province.save()
+        return province
+
+    @staticmethod
+    def delete_province(province_id: str) -> None:
+        province = Province.get_by_id(province_id)
+        if not province:
+            raise NotFoundError("Province not found")
+        province.delete()

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Search, MoreVertical, Ban, CheckCircle } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Search, Pencil, Ban, CheckCircle, UserX, UserCheck } from "lucide-react";
 import toast from "react-hot-toast";
 import { adminApi } from "@/api/admin";
 
@@ -42,7 +43,7 @@ export default function UsersPage() {
   return (
     <div className="p-8">
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Usuarios</h1>
+        <h1 className="text-2xl font-bold text-white">Usuarios</h1>
         <div className="relative">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
@@ -50,42 +51,42 @@ export default function UsersPage() {
             placeholder="Buscar..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+            className="pl-9 pr-4 py-2 border border-surface-500 bg-surface-800 text-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 placeholder:text-gray-500"
           />
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+      <div className="bg-surface-800 rounded-xl border border-surface-600 overflow-hidden">
         <table className="w-full">
-          <thead className="bg-gray-50 border-b border-gray-200">
+          <thead className="bg-surface-700 border-b border-surface-600">
             <tr>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Usuario</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Email</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Rol</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Estado</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Fecha</th>
+              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Usuario</th>
+              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Email</th>
+              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Rol</th>
+              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Estado</th>
+              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Fecha</th>
               <th className="px-6 py-3"></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-200">
+          <tbody className="divide-y divide-surface-600">
             {isLoading ? (
               Array.from({ length: 5 }).map((_, i) => (
                 <tr key={i} className="animate-pulse">
-                  <td className="px-6 py-4"><div className="h-4 bg-gray-200 rounded w-32" /></td>
-                  <td className="px-6 py-4"><div className="h-4 bg-gray-200 rounded w-40" /></td>
-                  <td className="px-6 py-4"><div className="h-4 bg-gray-200 rounded w-16" /></td>
-                  <td className="px-6 py-4"><div className="h-4 bg-gray-200 rounded w-16" /></td>
-                  <td className="px-6 py-4"><div className="h-4 bg-gray-200 rounded w-20" /></td>
+                  <td className="px-6 py-4"><div className="h-4 bg-surface-600 rounded w-32" /></td>
+                  <td className="px-6 py-4"><div className="h-4 bg-surface-600 rounded w-40" /></td>
+                  <td className="px-6 py-4"><div className="h-4 bg-surface-600 rounded w-16" /></td>
+                  <td className="px-6 py-4"><div className="h-4 bg-surface-600 rounded w-16" /></td>
+                  <td className="px-6 py-4"><div className="h-4 bg-surface-600 rounded w-20" /></td>
                   <td className="px-6 py-4"></td>
                 </tr>
               ))
             ) : (
               filteredItems?.map((user: AdminUser) => (
-                <tr key={user.id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 text-sm font-medium text-gray-900">
+                <tr key={user.id} className="hover:bg-surface-700">
+                  <td className="px-6 py-4 text-sm font-medium text-white">
                     {user.first_name} {user.last_name}
                   </td>
-                  <td className="px-6 py-4 text-sm text-gray-600">{user.email}</td>
+                  <td className="px-6 py-4 text-sm text-gray-400">{user.email}</td>
                   <td className="px-6 py-4">
                     <span className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${
                       user.role === "admin"
@@ -109,18 +110,31 @@ export default function UsersPage() {
                     {new Date(user.created_at).toLocaleDateString("es-AR")}
                   </td>
                   <td className="px-6 py-4">
-                    <button
-                      onClick={() =>
-                        toggleMutation.mutate({
-                          id: user.id,
-                          data: { is_active: !user.is_active },
-                        })
-                      }
-                      className="p-1 text-gray-400 hover:text-gray-600"
-                      title={user.is_active ? "Desactivar" : "Activar"}
-                    >
-                      <MoreVertical className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center justify-end gap-1">
+                      <button
+                        onClick={() =>
+                          toggleMutation.mutate({
+                            id: user.id,
+                            data: { is_active: !user.is_active },
+                          })
+                        }
+                        className={`p-1.5 rounded-lg transition ${
+                          user.is_active
+                            ? "text-gray-500 hover:text-red-500 hover:bg-red-500/10"
+                            : "text-gray-500 hover:text-green-500 hover:bg-green-500/10"
+                        }`}
+                        title={user.is_active ? "Deshabilitar cliente" : "Habilitar cliente"}
+                      >
+                        {user.is_active ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
+                      </button>
+                      <Link
+                        to={`/admin/users/${user.id}`}
+                        className="p-1.5 rounded-lg text-gray-500 hover:text-primary-600 hover:bg-primary-600/10 transition"
+                        title="Editar cliente"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </Link>
+                    </div>
                   </td>
                 </tr>
               ))
@@ -134,17 +148,17 @@ export default function UsersPage() {
           <button
             disabled={!data.pagination.has_prev}
             onClick={() => setPage(page - 1)}
-            className="px-4 py-2 border border-gray-300 rounded-lg text-sm disabled:opacity-50"
+            className="px-4 py-2 border border-surface-500 text-gray-300 rounded-lg text-sm disabled:opacity-50"
           >
             Anterior
           </button>
-          <span className="px-4 py-2 text-sm text-gray-600">
+          <span className="px-4 py-2 text-sm text-gray-400">
             {data.pagination.page} / {data.pagination.pages}
           </span>
           <button
             disabled={!data.pagination.has_next}
             onClick={() => setPage(page + 1)}
-            className="px-4 py-2 border border-gray-300 rounded-lg text-sm disabled:opacity-50"
+            className="px-4 py-2 border border-surface-500 text-gray-300 rounded-lg text-sm disabled:opacity-50"
           >
             Siguiente
           </button>

@@ -1,33 +1,31 @@
 import uuid
 from io import BytesIO
 
+import boto3
 from flask import current_app
-from azure.storage.blob import BlobServiceClient, ContentSettings
-from azure.identity import DefaultAzureCredential
 
 
 class StorageService:
-    """Azure Blob Storage service for file uploads."""
+    """AWS S3 service for file uploads."""
 
     @staticmethod
-    def _get_client() -> BlobServiceClient:
-        conn_str = current_app.config.get("AZURE_STORAGE_CONNECTION_STRING")
-        if conn_str:
-            return BlobServiceClient.from_connection_string(conn_str)
-        # Fallback to DefaultAzureCredential (Managed Identity, etc.)
-        account_url = current_app.config.get("AZURE_STORAGE_ACCOUNT_URL")
-        return BlobServiceClient(account_url, credential=DefaultAzureCredential())
+    def _get_client():
+        region = current_app.config.get("AWS_REGION", "us-east-1")
+        return boto3.client("s3", region_name=region)
 
     @staticmethod
-    def _get_container_name(category: str = "general") -> str:
-        base = current_app.config.get("AZURE_STORAGE_CONTAINER", "petshop-images")
-        containers = {
-            "products": f"{base}",
-            "avatars": f"{base}-avatars",
-            "stores": f"{base}-stores",
-            "general": base,
+    def _get_bucket() -> str:
+        return current_app.config.get("AWS_S3_BUCKET", "petshop-images")
+
+    @staticmethod
+    def _get_key_prefix(category: str = "general") -> str:
+        prefixes = {
+            "products": "products",
+            "avatars": "avatars",
+            "stores": "stores",
+            "general": "general",
         }
-        return containers.get(category, base)
+        return prefixes.get(category, "general")
 
     @staticmethod
     def upload_file(
@@ -36,45 +34,37 @@ class StorageService:
         content_type: str = "image/jpeg",
         category: str = "products",
     ) -> str:
-        """Upload a file to Azure Blob Storage and return the public URL."""
-        client = StorageService._get_client()
-        container_name = StorageService._get_container_name(category)
-
-        container_client = client.get_container_client(container_name)
-        try:
-            container_client.get_container_properties()
-        except Exception:
-            container_client.create_container(public_access="blob")
+        """Upload a file to S3 and return the public URL."""
+        s3 = StorageService._get_client()
+        bucket = StorageService._get_bucket()
+        prefix = StorageService._get_key_prefix(category)
 
         ext = filename.rsplit(".", 1)[-1] if "." in filename else "jpg"
-        blob_name = f"{category}/{uuid.uuid4().hex}.{ext}"
+        key = f"{prefix}/{uuid.uuid4().hex}.{ext}"
 
-        blob_client = container_client.get_blob_client(blob_name)
-        blob_client.upload_blob(
-            BytesIO(file_data),
-            overwrite=True,
-            content_settings=ContentSettings(content_type=content_type),
+        s3.put_object(
+            Bucket=bucket,
+            Key=key,
+            Body=BytesIO(file_data),
+            ContentType=content_type,
         )
 
-        return blob_client.url
+        region = current_app.config.get("AWS_REGION", "us-east-1")
+        return f"https://{bucket}.s3.{region}.amazonaws.com/{key}"
 
     @staticmethod
-    def delete_file(blob_url: str) -> bool:
-        """Delete a file from Azure Blob Storage given its URL."""
+    def delete_file(file_url: str) -> bool:
+        """Delete a file from S3 given its URL."""
         try:
-            client = StorageService._get_client()
-            # Parse the blob URL to get container and blob name
-            # URL format: https://<account>.blob.core.windows.net/<container>/<blob>
-            parts = blob_url.split(".blob.core.windows.net/")
-            if len(parts) != 2:
+            s3 = StorageService._get_client()
+            bucket = StorageService._get_bucket()
+            # URL format: https://<bucket>.s3.<region>.amazonaws.com/<key>
+            prefix = f"https://{bucket}.s3."
+            if not file_url.startswith(prefix):
                 return False
-            path = parts[1]
-            container_name = path.split("/")[0]
-            blob_name = "/".join(path.split("/")[1:])
-
-            container_client = client.get_container_client(container_name)
-            blob_client = container_client.get_blob_client(blob_name)
-            blob_client.delete_blob()
+            # Extract key after .amazonaws.com/
+            key = file_url.split(".amazonaws.com/", 1)[-1]
+            s3.delete_object(Bucket=bucket, Key=key)
             return True
         except Exception:
             return False

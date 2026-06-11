@@ -32,14 +32,14 @@ export default function ProductsPage() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Productos</h1>
+          <h1 className="text-2xl font-bold text-white">Productos</h1>
           {data && (
-            <p className="text-sm text-gray-500 mt-1">
+            <p className="text-sm text-gray-400 mt-1">
               {data.pagination.total} productos encontrados
             </p>
           )}
         </div>
-        <button className="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg text-sm hover:bg-gray-50 transition">
+        <button className="flex items-center gap-2 px-4 py-2 border border-surface-500 rounded-lg text-sm text-gray-300 hover:bg-surface-700 transition">
           <SlidersHorizontal className="w-4 h-4" />
           Filtros
         </button>
@@ -48,7 +48,7 @@ export default function ProductsPage() {
       {/* Active filters */}
       {filters.pet_type && (
         <div className="mb-4 flex gap-2">
-          <span className="inline-flex items-center gap-1 px-3 py-1 bg-primary-100 text-primary-700 rounded-full text-sm">
+          <span className="inline-flex items-center gap-1 px-3 py-1 bg-primary-100 text-primary-600 rounded-full text-sm">
             {filters.pet_type}
             <button
               onClick={() => {
@@ -56,7 +56,7 @@ export default function ProductsPage() {
                 params.delete("pet_type");
                 setSearchParams(params);
               }}
-              className="ml-1 hover:text-primary-900"
+              className="ml-1 hover:text-primary-700"
             >
               &times;
             </button>
@@ -67,12 +67,12 @@ export default function ProductsPage() {
       {isLoading ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="bg-white rounded-xl border border-gray-200 animate-pulse">
-              <div className="aspect-square bg-gray-200 rounded-t-xl" />
+            <div key={i} className="bg-surface-800 rounded-xl border border-surface-600 animate-pulse">
+              <div className="aspect-square bg-surface-700 rounded-t-xl" />
               <div className="p-4 space-y-2">
-                <div className="h-4 bg-gray-200 rounded w-3/4" />
-                <div className="h-4 bg-gray-200 rounded w-1/2" />
-                <div className="h-6 bg-gray-200 rounded w-1/3 mt-2" />
+                <div className="h-4 bg-surface-600 rounded w-3/4" />
+                <div className="h-4 bg-surface-600 rounded w-1/2" />
+                <div className="h-6 bg-surface-600 rounded w-1/3 mt-2" />
               </div>
             </div>
           ))}
@@ -90,18 +90,18 @@ export default function ProductsPage() {
               {data.pagination.has_prev && (
                 <button
                   onClick={() => setPage(data.pagination.page - 1)}
-                  className="px-4 py-2 border border-gray-300 rounded-lg text-sm hover:bg-gray-50"
+                  className="px-4 py-2 border border-surface-500 rounded-lg text-sm text-gray-300 hover:bg-surface-700"
                 >
                   Anterior
                 </button>
               )}
-              <span className="px-4 py-2 text-sm text-gray-600">
+              <span className="px-4 py-2 text-sm text-gray-400">
                 Página {data.pagination.page} de {data.pagination.pages}
               </span>
               {data.pagination.has_next && (
                 <button
                   onClick={() => setPage(data.pagination.page + 1)}
-                  className="px-4 py-2 border border-gray-300 rounded-lg text-sm hover:bg-gray-50"
+                  className="px-4 py-2 border border-surface-500 rounded-lg text-sm text-gray-300 hover:bg-surface-700"
                 >
                   Siguiente
                 </button>

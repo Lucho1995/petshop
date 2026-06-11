@@ -1,4 +1,4 @@
-from marshmallow import Schema, fields
+from marshmallow import Schema, fields, validate
 
 
 class DashboardStatsSchema(Schema):
@@ -73,12 +73,28 @@ class AdminStoreSchema(Schema):
     id = fields.String(dump_only=True)
     name = fields.String()
     slug = fields.String()
+    description = fields.String()
+    logo_url = fields.String()
+    banner_url = fields.String()
     is_active = fields.Boolean()
     seller_name = fields.Method("get_seller_name")
+    has_physical_store = fields.Boolean()
+    address = fields.String()
+    latitude = fields.Float()
+    longitude = fields.Float()
     created_at = fields.DateTime(dump_only=True)
 
     def get_seller_name(self, obj):
         return obj.seller.user.full_name if obj.seller and obj.seller.user else None
+
+
+class AdminUpdateStoreSchema(Schema):
+    name = fields.String(validate=validate.Length(min=2, max=200))
+    description = fields.String()
+    has_physical_store = fields.Boolean()
+    address = fields.String()
+    latitude = fields.Float()
+    longitude = fields.Float()
 
 
 class AdminSellerSchema(Schema):
@@ -95,3 +111,87 @@ class AdminSellerSchema(Schema):
 
     def get_user_name(self, obj):
         return obj.user.full_name if obj.user else None
+
+
+class AdminPaymentMethodSchema(Schema):
+    id = fields.String(dump_only=True)
+    code = fields.String(required=True)
+    name = fields.String(required=True)
+    description = fields.String(allow_none=True)
+    provider = fields.String(required=True)
+    icon_url = fields.String(allow_none=True)
+    is_active = fields.Boolean()
+    sort_order = fields.Integer()
+    min_amount = fields.Decimal(as_string=True)
+    max_amount = fields.Decimal(as_string=True, allow_none=True)
+    surcharge_percent = fields.Decimal(as_string=True)
+    installments_available = fields.List(fields.Integer())
+    created_at = fields.DateTime(dump_only=True)
+
+
+class AdminCreatePaymentMethodSchema(Schema):
+    code = fields.String(required=True)
+    name = fields.String(required=True)
+    description = fields.String()
+    provider = fields.String(required=True)
+    icon_url = fields.String()
+    is_active = fields.Boolean(load_default=True)
+    sort_order = fields.Integer(load_default=0)
+    min_amount = fields.Float(load_default=0)
+    max_amount = fields.Float(allow_none=True)
+    surcharge_percent = fields.Float(load_default=0)
+    installments_available = fields.List(fields.Integer(), load_default=[1])
+
+
+class AdminShippingMethodSchema(Schema):
+    id = fields.String(dump_only=True)
+    code = fields.String(required=True)
+    name = fields.String(required=True)
+    description = fields.String(allow_none=True)
+    carrier = fields.String(required=True)
+    icon_url = fields.String(allow_none=True)
+    is_active = fields.Boolean()
+    sort_order = fields.Integer()
+    base_cost = fields.Decimal(as_string=True)
+    free_shipping_threshold = fields.Decimal(as_string=True, allow_none=True)
+    estimated_days_min = fields.Integer()
+    estimated_days_max = fields.Integer()
+    max_weight_kg = fields.Float(allow_none=True)
+    zones = fields.List(fields.Dict())
+    created_at = fields.DateTime(dump_only=True)
+
+
+class AdminCreateShippingMethodSchema(Schema):
+    code = fields.String(required=True)
+    name = fields.String(required=True)
+    description = fields.String()
+    carrier = fields.String(required=True)
+    icon_url = fields.String()
+    is_active = fields.Boolean(load_default=True)
+    sort_order = fields.Integer(load_default=0)
+    base_cost = fields.Float(load_default=0)
+    free_shipping_threshold = fields.Float(allow_none=True)
+    estimated_days_min = fields.Integer(load_default=1)
+    estimated_days_max = fields.Integer(load_default=5)
+    max_weight_kg = fields.Float(allow_none=True)
+    zones = fields.List(fields.Dict(), load_default=[])
+
+
+class AdminCountrySchema(Schema):
+    id = fields.String(dump_only=True)
+    name = fields.String(required=True)
+    code = fields.String(required=True)
+    phone_code = fields.String()
+    is_active = fields.Boolean()
+    created_at = fields.DateTime(dump_only=True)
+    updated_at = fields.DateTime(dump_only=True)
+
+
+class AdminProvinceSchema(Schema):
+    id = fields.String(dump_only=True)
+    country_id = fields.String(required=True)
+    name = fields.String(required=True)
+    code = fields.String()
+    is_active = fields.Boolean()
+    created_at = fields.DateTime(dump_only=True)
+    updated_at = fields.DateTime(dump_only=True)

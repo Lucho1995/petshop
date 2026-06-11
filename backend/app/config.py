@@ -37,17 +37,17 @@ class BaseConfig:
     CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/1")
     CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://localhost:6379/1")
 
-    # Azure Blob Storage
-    AZURE_STORAGE_CONNECTION_STRING = os.getenv("AZURE_STORAGE_CONNECTION_STRING", "")
-    AZURE_STORAGE_ACCOUNT_URL = os.getenv("AZURE_STORAGE_ACCOUNT_URL", "")
-    AZURE_STORAGE_CONTAINER = os.getenv("AZURE_STORAGE_CONTAINER", "petshop-images")
+    # AWS
+    AWS_REGION = os.getenv("AWS_REGION", "us-east-1")
 
-    # Azure Service Bus
-    AZURE_SERVICEBUS_CONNECTION_STRING = os.getenv("AZURE_SERVICEBUS_CONNECTION_STRING", "")
-    AZURE_SERVICEBUS_NAMESPACE = os.getenv("AZURE_SERVICEBUS_NAMESPACE", "")
+    # AWS S3
+    AWS_S3_BUCKET = os.getenv("AWS_S3_BUCKET", "petshop-images")
 
-    # Azure Key Vault (set in production to auto-load secrets)
-    AZURE_KEYVAULT_URL = os.getenv("AZURE_KEYVAULT_URL", "")
+    # AWS SNS (event bus)
+    AWS_SNS_TOPIC_ARN = os.getenv("AWS_SNS_TOPIC_ARN", "")
+
+    # AWS Secrets Manager (set in production to auto-load secrets)
+    AWS_SECRETS_NAME = os.getenv("AWS_SECRETS_NAME", "")
 
     # Rate Limiting
     RATELIMIT_STORAGE_URI = os.getenv("REDIS_URL", "redis://localhost:6379/0")

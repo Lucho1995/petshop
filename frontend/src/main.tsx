@@ -7,7 +7,10 @@ import { Toaster } from "react-hot-toast";
 
 import App from "./App";
 import { store } from "./store";
+import { applyTheme, getInitialTheme } from "./utils/theme";
 import "./index.css";
+
+applyTheme(getInitialTheme());
 
 const queryClient = new QueryClient({
   defaultOptions: {

@@ -8,15 +8,34 @@ interface AuthState {
   isAuthenticated: boolean;
 }
 
+function isTokenExpired(token: string): boolean {
+  try {
+    const part = token.split(".")[1];
+    if (!part) return true;
+    const payload = JSON.parse(atob(part));
+    return payload.exp * 1000 < Date.now();
+  } catch {
+    return true;
+  }
+}
+
 const storedToken = localStorage.getItem("accessToken");
 const storedRefresh = localStorage.getItem("refreshToken");
 const storedUser = localStorage.getItem("user");
 
+const tokenValid = storedToken ? !isTokenExpired(storedToken) : false;
+
+if (!tokenValid) {
+  localStorage.removeItem("accessToken");
+  localStorage.removeItem("refreshToken");
+  localStorage.removeItem("user");
+}
+
 const initialState: AuthState = {
-  user: storedUser ? JSON.parse(storedUser) : null,
-  accessToken: storedToken,
-  refreshToken: storedRefresh,
-  isAuthenticated: !!storedToken,
+  user: tokenValid && storedUser ? JSON.parse(storedUser) : null,
+  accessToken: tokenValid ? storedToken : null,
+  refreshToken: tokenValid ? storedRefresh : null,
+  isAuthenticated: tokenValid,
 };
 
 const authSlice = createSlice({

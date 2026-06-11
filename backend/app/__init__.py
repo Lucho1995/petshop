@@ -26,19 +26,19 @@ def create_app(config_name: str = "development") -> Flask:
 
 
 def _load_keyvault_secrets(app: Flask) -> None:
-    vault_url = app.config.get("AZURE_KEYVAULT_URL")
-    if not vault_url:
+    secret_name = app.config.get("AWS_SECRETS_NAME")
+    if not secret_name:
         return
 
     from app.shared.keyvault import load_secrets_to_config
 
-    load_secrets_to_config(app, vault_url, {
+    load_secrets_to_config(app, secret_name, {
         "db-connection-string": "SQLALCHEMY_DATABASE_URI",
         "jwt-secret-key": "JWT_SECRET_KEY",
         "redis-url": "REDIS_URL",
         "celery-broker-url": "CELERY_BROKER_URL",
-        "azure-storage-connection": "AZURE_STORAGE_CONNECTION_STRING",
-        "servicebus-connection": "AZURE_SERVICEBUS_CONNECTION_STRING",
+        "s3-bucket": "AWS_S3_BUCKET",
+        "sns-topic-arn": "AWS_SNS_TOPIC_ARN",
     })
 
 
@@ -91,6 +91,10 @@ def _register_blueprints(app: Flask) -> None:
     app.register_blueprint(admin_bp, url_prefix=f"{prefix}/admin")
     app.register_blueprint(checkout_bp, url_prefix=f"{prefix}/checkout")
     app.register_blueprint(uploads_bp, url_prefix=f"{prefix}/uploads")
+
+    @app.get(f"{prefix}/health")
+    def health():
+        return {"status": "ok"}, 200
 
 
 def _register_error_handlers(app: Flask) -> None:

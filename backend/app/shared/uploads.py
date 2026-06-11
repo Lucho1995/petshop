@@ -31,7 +31,7 @@ def _validate_file(file):
 @uploads_bp.route("/products", methods=["POST"])
 @seller_required
 def upload_product_image():
-    """Upload a product image to Azure Blob Storage."""
+    """Upload a product image to S3."""
     file = request.files.get("file")
     _validate_file(file)
 

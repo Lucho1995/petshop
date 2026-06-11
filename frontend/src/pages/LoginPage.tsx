@@ -31,8 +31,8 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center px-4">
-      <div className="w-full max-w-md bg-white rounded-xl shadow-sm border border-gray-200 p-8">
-        <h1 className="text-2xl font-bold text-gray-900 text-center mb-6">Ingresar</h1>
+      <div className="w-full max-w-md bg-surface-800 rounded-xl shadow-lg border border-surface-600 p-8">
+        <h1 className="text-2xl font-bold text-white text-center mb-6">Ingresar</h1>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <Input
@@ -54,7 +54,7 @@ export default function LoginPage() {
           </Button>
         </form>
 
-        <p className="mt-4 text-center text-sm text-gray-500">
+        <p className="mt-4 text-center text-sm text-gray-400">
           ¿No tenés cuenta?{" "}
           <Link to="/register" className="text-primary-600 hover:underline font-medium">
             Registrate
