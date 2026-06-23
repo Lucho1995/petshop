@@ -63,9 +63,24 @@ class StripeProvider(PaymentProvider):
                 status="pending",
                 redirect_url=session.url,
             )
+        except stripe_lib._error.AuthenticationError as exc:
+            logger.error("Stripe authentication failed for order %s: %s", order_id, exc)
+            return PaymentResult(
+                success=False,
+                error_message="Error de configuración del proveedor de pagos. Contactá al soporte."
+            )
+        except stripe_lib._error.InvalidRequestError as exc:
+            logger.error("Stripe invalid request for order %s: %s", order_id, exc)
+            return PaymentResult(
+                success=False,
+                error_message="Datos del pedido inválidos. Revisá tu carrito e intentá de nuevo."
+            )
         except Exception as exc:
             logger.exception("Stripe checkout session creation failed for order %s", order_id)
-            return PaymentResult(success=False, error_message=str(exc))
+            return PaymentResult(
+                success=False,
+                error_message="No se pudo conectar con el proveedor de pagos. Intentá más tarde o elegí otro medio de pago."
+            )
 
     def verify_payment(self, external_id: str) -> PaymentResult:
         try:

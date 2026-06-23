@@ -38,6 +38,7 @@ export default function CheckoutPage() {
   const [sessionCreated, setSessionCreated] = useState(false);
   const [isRedirectingToStripe, setIsRedirectingToStripe] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [orderId, setOrderId] = useState<string | null>(null);
 
   const { register, handleSubmit, reset, formState: { errors } } = useForm<NewAddressForm>();
 
@@ -95,6 +96,8 @@ export default function CheckoutPage() {
     onSuccess: (res) => {
       const data = res.data;
       console.log("[Checkout] complete response:", data);
+      setCheckoutError(null);
+      setOrderId(data.order_id);
       queryClient.invalidateQueries({ queryKey: ["cart"] });
 
       // If Stripe is the selected provider, initiate payment and redirect to Stripe Checkout
@@ -210,19 +213,38 @@ export default function CheckoutPage() {
     }
   };
 
-  // Auto-select default address
-  if (addresses && addresses.length > 0 && !selectedAddress) {
-    const defaultAddr = addresses.find((a: Address) => a.is_default) ?? addresses[0];
-    if (defaultAddr) setSelectedAddress(defaultAddr.id);
-  }
+  // Auto-select from checkout session (on page reload)
+  useEffect(() => {
+    if (checkout?.shipping_address_id && !selectedAddress) {
+      setSelectedAddress(checkout.shipping_address_id);
+    }
+    if (checkout?.shipping_method_id && !selectedShipping) {
+      setSelectedShipping(checkout.shipping_method_id);
+    }
+    if (checkout?.payment_method_id && !selectedPayment) {
+      setSelectedPayment(checkout.payment_method_id);
+    }
+  }, [checkout]);
 
-  // Auto-select first shipping/payment method
-  if (shippingMethods && shippingMethods.length > 0 && !selectedShipping && shippingMethods[0]) {
-    setSelectedShipping(shippingMethods[0].id);
-  }
-  if (paymentMethods && paymentMethods.length > 0 && !selectedPayment && paymentMethods[0]) {
-    setSelectedPayment(paymentMethods[0].id);
-  }
+  // Auto-select defaults if checkout has nothing yet
+  useEffect(() => {
+    if (addresses && addresses.length > 0 && !selectedAddress) {
+      const defaultAddr = addresses.find((a: Address) => a.is_default) ?? addresses[0];
+      if (defaultAddr) setSelectedAddress(defaultAddr.id);
+    }
+  }, [addresses, selectedAddress]);
+
+  useEffect(() => {
+    if (shippingMethods && shippingMethods.length > 0 && !selectedShipping && shippingMethods[0]) {
+      setSelectedShipping(shippingMethods[0].id);
+    }
+  }, [shippingMethods, selectedShipping]);
+
+  useEffect(() => {
+    if (paymentMethods && paymentMethods.length > 0 && !selectedPayment && paymentMethods[0]) {
+      setSelectedPayment(paymentMethods[0].id);
+    }
+  }, [paymentMethods, selectedPayment]);
 
   if (cartLoading || addrLoading) {
     return (
@@ -241,13 +263,14 @@ export default function CheckoutPage() {
     );
   }
 
-  if (!cart || cart.items.length === 0) {
+  // Don't redirect to cart while completing order or redirecting to Stripe
+  if ((!cart || cart.items.length === 0) && !completeMutation.isPending && !isRedirectingToStripe) {
     navigate("/cart");
     return null;
   }
 
   // Use checkout totals if available, otherwise estimate from cart
-  const subtotal = checkout ? Number(checkout.subtotal) : cart.total;
+  const subtotal = checkout ? Number(checkout.subtotal) : cart?.total ?? 0;
   const shippingCost = checkout ? Number(checkout.shipping_cost) : (
     shippingMethods?.find((m) => m.id === selectedShipping)
       ? Number(shippingMethods.find((m) => m.id === selectedShipping)!.base_cost)
@@ -285,7 +308,7 @@ export default function CheckoutPage() {
                     key={addr.id}
                     className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition ${
                       selectedAddress === addr.id
-                        ? "border-primary-600 bg-primary-50"
+                        ? "border-primary-600 bg-primary-900/30"
                         : "border-surface-500 hover:border-gray-500"
                     }`}
                   >
@@ -307,7 +330,7 @@ export default function CheckoutPage() {
                         {addr.city}, {addr.state} - CP {addr.zip_code}
                       </p>
                       {addr.is_default && (
-                        <span className="inline-flex mt-1 text-xs bg-primary-100 text-primary-600 px-2 py-0.5 rounded">
+                        <span className="inline-flex mt-1 text-xs bg-primary-800/40 text-primary-400 px-2 py-0.5 rounded">
                           Predeterminada
                         </span>
                       )}
@@ -394,7 +417,7 @@ export default function CheckoutPage() {
                     key={method.id}
                     className={`flex items-center justify-between p-4 border rounded-lg cursor-pointer transition ${
                       selectedShipping === method.id
-                        ? "border-primary-600 bg-primary-50"
+                        ? "border-primary-600 bg-primary-900/30"
                         : "border-surface-500 hover:border-gray-500"
                     }`}
                   >
@@ -433,7 +456,7 @@ export default function CheckoutPage() {
           </div>
 
           {/* 3. Payment Method */}
-          <div className="bg-surface-800 rounded-xl border border-surface-600 p-6">
+          <div id="payment-methods" className="bg-surface-800 rounded-xl border border-surface-600 p-6">
             <div className="flex items-center gap-2 mb-4">
               <Wallet className="w-5 h-5 text-primary-600" />
               <h2 className="text-lg font-semibold text-white">3. Medio de pago</h2>
@@ -445,7 +468,7 @@ export default function CheckoutPage() {
                     key={method.id}
                     className={`flex items-center justify-between p-4 border rounded-lg cursor-pointer transition ${
                       selectedPayment === method.id
-                        ? "border-primary-600 bg-primary-50"
+                        ? "border-primary-600 bg-primary-900/30"
                         : "border-surface-500 hover:border-gray-500"
                     }`}
                   >
@@ -544,7 +567,7 @@ export default function CheckoutPage() {
             <h3 className="font-semibold text-white mb-4">Resumen del pedido</h3>
 
             <div className="space-y-3 mb-4 max-h-60 overflow-y-auto">
-              {cart.items.map((item) => (
+              {cart?.items?.map((item) => (
                 <div key={item.id} className="flex justify-between text-sm">
                   <div className="flex-1 min-w-0">
                     <p className="text-gray-200 truncate">{item.product_name}</p>
@@ -606,9 +629,49 @@ export default function CheckoutPage() {
             {checkoutError && (
               <div className="mt-3 p-3 bg-red-500/10 border border-red-500/30 rounded-lg">
                 <p className="text-sm text-red-400 font-medium">{checkoutError}</p>
-                <p className="text-xs text-red-500/70 mt-1">
-                  Si es un error de configuración de Stripe, revisá las claves en el archivo .env del backend.
-                </p>
+                <div className="flex gap-2 mt-2">
+                  <button
+                    onClick={() => {
+                      setCheckoutError(null);
+                      if (orderId && selectedPaymentProvider === "stripe") {
+                        // Retry payment directly without re-completing checkout
+                        setIsRedirectingToStripe(true);
+                        const returnUrl = `${window.location.origin}/payment-result`;
+                        paymentsApi
+                          .create({ order_id: orderId, provider: "stripe", return_url: returnUrl })
+                          .then((paymentRes) => {
+                            if (paymentRes.data.redirect_url) {
+                              window.location.href = paymentRes.data.redirect_url;
+                            } else {
+                              setIsRedirectingToStripe(false);
+                              setCheckoutError("El proveedor de pago no devolvió una URL de redirección.");
+                            }
+                          })
+                          .catch((err: unknown) => {
+                            setIsRedirectingToStripe(false);
+                            const axiosErr = err as { response?: { data?: { message?: string } } };
+                            const msg = axiosErr?.response?.data?.message || "Error al iniciar el pago con Stripe";
+                            setCheckoutError(msg);
+                          });
+                      } else {
+                        handleConfirm();
+                      }
+                    }}
+                    className="text-xs bg-red-500/20 hover:bg-red-500/30 text-red-300 px-2 py-1 rounded transition"
+                  >
+                    Reintentar
+                  </button>
+                  <button
+                    onClick={() => {
+                      setCheckoutError(null);
+                      // Scroll to payment methods
+                      document.getElementById("payment-methods")?.scrollIntoView({ behavior: "smooth" });
+                    }}
+                    className="text-xs bg-surface-600 hover:bg-surface-500 text-gray-300 px-2 py-1 rounded transition"
+                  >
+                    Cambiar medio de pago
+                  </button>
+                </div>
               </div>
             )}
 
