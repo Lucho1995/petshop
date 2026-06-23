@@ -55,7 +55,12 @@ class PaymentService:
         }
 
     @staticmethod
-    def handle_webhook(provider_name: str, payload: dict, headers: dict) -> None:
+    def handle_webhook(provider_name: str, payload, headers: dict) -> None:
+        """Process a provider webhook.
+
+        :param payload: raw request body (bytes for Stripe, dict for MercadoPago)
+        :param headers: request headers
+        """
         provider = get_provider(provider_name)
         result = provider.handle_webhook(payload, headers)
 

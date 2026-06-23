@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Bienvenido a PetShop{% endblock %}
+{% block content %}
+  <h1 style="margin:0 0 16px;font-size:22px;color:#27272a;">¡Bienvenido, {{ first_name }}! 🐶🐱</h1>
+  <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#52525b;">
+    Gracias por crear tu cuenta en <strong>PetShop</strong>. Ya podés explorar miles de
+    productos para tu mascota: alimentos, accesorios, juguetes y mucho más.
+  </p>
+  <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#52525b;">
+    Estamos felices de tenerte con nosotros.
+  </p>
+  {% if frontend_url %}
+  <div style="text-align:center;margin-top:24px;">
+    <a href="{{ frontend_url }}/products" style="display:inline-block;padding:12px 28px;background-color:#16a34a;color:#ffffff;text-decoration:none;border-radius:8px;font-size:15px;font-weight:bold;">
+      Empezar a comprar
+    </a>
+  </div>
+  {% endif %}
+{% endblock %}

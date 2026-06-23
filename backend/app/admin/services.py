@@ -89,6 +89,24 @@ class AdminService:
         return Product.query.order_by(Product.created_at.desc())
 
     @staticmethod
+    def get_product(product_id: str) -> Product:
+        product = Product.get_by_id(product_id)
+        if not product:
+            raise NotFoundError("Product not found")
+        return product
+
+    @staticmethod
+    def update_product(product_id: str, data: dict) -> Product:
+        product = Product.get_by_id(product_id)
+        if not product:
+            raise NotFoundError("Product not found")
+        for key, value in data.items():
+            if hasattr(product, key):
+                setattr(product, key, value)
+        product.save()
+        return product
+
+    @staticmethod
     def toggle_product(product_id: str) -> Product:
         product = Product.get_by_id(product_id)
         if not product:

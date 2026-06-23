@@ -37,6 +37,17 @@ class BaseConfig:
     CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/1")
     CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://localhost:6379/1")
 
+    # Email
+    # MAIL_BACKEND: "console" (logs only, dev) or "smtp" (real sending)
+    MAIL_BACKEND = os.getenv("MAIL_BACKEND", "console")
+    MAIL_SMTP_HOST = os.getenv("MAIL_SMTP_HOST", "")
+    MAIL_SMTP_PORT = int(os.getenv("MAIL_SMTP_PORT", "587"))
+    MAIL_SMTP_USER = os.getenv("MAIL_SMTP_USER", "")
+    MAIL_SMTP_PASSWORD = os.getenv("MAIL_SMTP_PASSWORD", "")
+    MAIL_USE_TLS = os.getenv("MAIL_USE_TLS", "true").lower() == "true"
+    MAIL_DEFAULT_SENDER = os.getenv("MAIL_DEFAULT_SENDER", "PetShop <no-reply@petshop.com>")
+    MAIL_FRONTEND_URL = os.getenv("MAIL_FRONTEND_URL", "http://localhost")
+
     # AWS
     AWS_REGION = os.getenv("AWS_REGION", "us-east-1")
 
@@ -48,6 +59,11 @@ class BaseConfig:
 
     # AWS Secrets Manager (set in production to auto-load secrets)
     AWS_SECRETS_NAME = os.getenv("AWS_SECRETS_NAME", "")
+
+    # Stripe
+    STRIPE_SECRET_KEY = os.getenv("STRIPE_SECRET_KEY", "")
+    STRIPE_WEBHOOK_SECRET = os.getenv("STRIPE_WEBHOOK_SECRET", "")
+    STRIPE_PUBLISHABLE_KEY = os.getenv("STRIPE_PUBLISHABLE_KEY", "")
 
     # Rate Limiting
     RATELIMIT_STORAGE_URI = os.getenv("REDIS_URL", "redis://localhost:6379/0")

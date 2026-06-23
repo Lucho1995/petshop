@@ -72,6 +72,15 @@ class ProductService:
         return query.order_by(Product.created_at.desc())
 
     @staticmethod
+    def list_featured_products(limit: int = 10):
+        return (
+            Product.query.filter_by(is_active=True, is_featured=True)
+            .order_by(Product.created_at.desc())
+            .limit(limit)
+            .all()
+        )
+
+    @staticmethod
     def update_product(user_id: str, product_id: str, data: dict) -> Product:
         product = Product.get_by_id(product_id)
         if not product:

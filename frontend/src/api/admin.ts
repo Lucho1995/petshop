@@ -20,6 +20,8 @@ export const adminApi = {
 
   // Products
   listProducts: (params?: Record<string, unknown>) => api.get("/admin/products", { params }),
+  getProduct: (id: string) => api.get(`/admin/products/${id}`),
+  updateProduct: (id: string, data: Record<string, unknown>) => api.put(`/admin/products/${id}`, data),
   toggleProduct: (id: string) => api.post(`/admin/products/${id}/toggle`),
   featureProduct: (id: string) => api.post(`/admin/products/${id}/feature`),
 

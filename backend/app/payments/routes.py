@@ -24,9 +24,10 @@ def get_payment(order_id):
 
 @payments_bp.route("/webhooks/<provider_name>", methods=["POST"])
 def payment_webhook(provider_name):
+    # Pass raw body so Stripe can verify signatures
     PaymentService.handle_webhook(
         provider_name,
-        request.get_json(),
+        request.get_data(),
         dict(request.headers),
     )
     return jsonify({"received": True}), 200

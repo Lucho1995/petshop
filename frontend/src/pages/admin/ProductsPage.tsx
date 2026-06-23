@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Search, Eye, EyeOff, Star, StarOff } from "lucide-react";
+import { Search, Eye, EyeOff, Star, StarOff, Pencil } from "lucide-react";
+import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import { adminApi } from "@/api/admin";
 
@@ -129,6 +130,13 @@ export default function AdminProductsPage() {
                       >
                         {product.is_featured ? <Star className="w-4 h-4 fill-current" /> : <StarOff className="w-4 h-4" />}
                       </button>
+                      <Link
+                        to={`/admin/products/${product.id}`}
+                        className="p-1.5 rounded-lg text-gray-500 hover:text-primary-600 hover:bg-primary-600/10 transition"
+                        title="Editar producto"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </Link>
                     </div>
                   </td>
                 </tr>

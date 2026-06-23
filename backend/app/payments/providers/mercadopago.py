@@ -41,9 +41,13 @@ class MercadoPagoProvider(PaymentProvider):
         logger.info(f"MercadoPago: Refunding payment {external_id}")
         return RefundResult(success=True, external_id=external_id)
 
-    def handle_webhook(self, payload: dict, headers: dict) -> PaymentResult:
+    def handle_webhook(self, payload, headers: dict) -> PaymentResult:
         # TODO: Validate signature and process IPN notification
-        logger.info(f"MercadoPago: Processing webhook")
+        import json
+
+        if isinstance(payload, bytes):
+            payload = json.loads(payload)
+        logger.info("MercadoPago: Processing webhook")
         action = payload.get("action", "")
         external_id = str(payload.get("data", {}).get("id", ""))
 

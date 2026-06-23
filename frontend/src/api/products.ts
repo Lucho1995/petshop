@@ -24,6 +24,8 @@ export const productsApi = {
       params: filters,
     }),
 
+  listFeatured: () => client.get<ProductListItem[]>("/products/featured"),
+
   get: (id: string) => client.get<Product>(`/products/${id}`),
 
   create: (data: Partial<Product>) =>

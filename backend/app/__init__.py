@@ -22,6 +22,13 @@ def create_app(config_name: str = "development") -> Flask:
     _register_error_handlers(app)
     _register_shell_context(app)
 
+    from app.celery_app import init_celery
+
+    init_celery(app)
+
+    # Import event listeners so @listen_for decorators register
+    from app.events import listeners  # noqa: F401
+
     return app
 
 

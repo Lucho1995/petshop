@@ -11,6 +11,7 @@ import CartPage from "@/pages/CartPage";
 import CheckoutPage from "@/pages/CheckoutPage";
 import OrdersPage from "@/pages/OrdersPage";
 import OrderDetailPage from "@/pages/OrderDetailPage";
+import PaymentResultPage from "@/pages/PaymentResultPage";
 import NotificationsPage from "@/pages/NotificationsPage";
 import ProfilePage from "@/pages/ProfilePage";
 import NotFoundPage from "@/pages/NotFoundPage";
@@ -18,6 +19,7 @@ import AdminDashboard from "@/pages/admin/DashboardPage";
 import AdminUsers from "@/pages/admin/UsersPage";
 import AdminUserEdit from "@/pages/admin/UserEditPage";
 import AdminProducts from "@/pages/admin/ProductsPage";
+import AdminProductEdit from "@/pages/admin/ProductEditPage";
 import AdminOrders from "@/pages/admin/OrdersPage";
 import AdminStores from "@/pages/admin/StoresPage";
 import AdminStoreEdit from "@/pages/admin/StoreEditPage";
@@ -44,6 +46,7 @@ export default function App() {
           <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/orders/:id" element={<OrderDetailPage />} />
+          <Route path="/payment-result" element={<PaymentResultPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
         </Route>
@@ -57,6 +60,7 @@ export default function App() {
         <Route path="users" element={<AdminUsers />} />
         <Route path="users/:id" element={<AdminUserEdit />} />
         <Route path="products" element={<AdminProducts />} />
+        <Route path="products/:id" element={<AdminProductEdit />} />
         <Route path="orders" element={<AdminOrders />} />
         <Route path="stores" element={<AdminStores />} />
         <Route path="stores/:id" element={<AdminStoreEdit />} />

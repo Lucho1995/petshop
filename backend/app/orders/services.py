@@ -6,6 +6,8 @@ from app.extensions import db
 from app.orders.models import Order, OrderItem
 from app.carts.models import Cart, CartItem
 from app.inventory.services import InventoryService
+from app.events.dispatcher import emit
+from app.events.events import OrderCreatedEvent, OrderStatusChangedEvent
 from app.shared.errors import NotFoundError, AppError
 
 
@@ -65,6 +67,14 @@ class OrderService:
         CartItem.query.filter_by(cart_id=cart.id).delete()
         db.session.commit()
 
+        # Fire domain event so listeners handle side-effects async (email, push, etc.)
+        emit(OrderCreatedEvent(
+            order_id=order.id,
+            user_id=user_id,
+            order_number=order.order_number,
+            total=float(order.total),
+        ))
+
         return order
 
     @staticmethod
@@ -99,6 +109,7 @@ class OrderService:
         order = Order.get_by_id(order_id)
         if not order:
             raise NotFoundError("Order not found")
+        old_status = order.status
         order.status = status
 
         if status == Order.Status.DELIVERED:
@@ -106,6 +117,14 @@ class OrderService:
                 InventoryService.confirm_sale(item.variant_id, item.quantity, order.id)
 
         db.session.commit()
+
+        emit(OrderStatusChangedEvent(
+            order_id=order.id,
+            user_id=order.user_id,
+            order_number=order.order_number,
+            old_status=old_status,
+            new_status=order.status,
+        ))
         return order
 
     @staticmethod

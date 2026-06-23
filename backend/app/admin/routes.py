@@ -10,6 +10,7 @@ from app.admin.schemas import (
     AdminUserSchema,
     AdminUpdateUserSchema,
     AdminProductSchema,
+    AdminUpdateProductSchema,
     AdminOrderSchema,
     AdminStoreSchema,
     AdminUpdateStoreSchema,
@@ -100,6 +101,21 @@ def delete_user_address(user_id, address_id):
 def list_products():
     query = AdminService.list_all_products()
     return jsonify(paginate(query, AdminProductSchema(many=True)))
+
+
+@admin_bp.route("/products/<product_id>")
+@admin_required
+def get_product(product_id):
+    product = AdminService.get_product(product_id)
+    return jsonify(AdminProductSchema().dump(product))
+
+
+@admin_bp.route("/products/<product_id>", methods=["PUT"])
+@admin_required
+def update_product(product_id):
+    data = AdminUpdateProductSchema().load(request.get_json(), partial=True)
+    product = AdminService.update_product(product_id, data)
+    return jsonify(AdminProductSchema().dump(product))
 
 
 @admin_bp.route("/products/<product_id>/toggle", methods=["POST"])

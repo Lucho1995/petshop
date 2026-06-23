@@ -40,9 +40,13 @@ class AdminProductSchema(Schema):
     id = fields.String(dump_only=True)
     name = fields.String()
     slug = fields.String()
+    description = fields.String()
     base_price = fields.Decimal(as_string=True)
+    currency = fields.String()
     pet_type = fields.String()
     brand = fields.String()
+    weight = fields.Float()
+    weight_unit = fields.String()
     is_active = fields.Boolean()
     is_featured = fields.Boolean()
     store_name = fields.Method("get_store_name")
@@ -50,6 +54,18 @@ class AdminProductSchema(Schema):
 
     def get_store_name(self, obj):
         return obj.store.name if obj.store else None
+
+
+class AdminUpdateProductSchema(Schema):
+    name = fields.String(validate=validate.Length(min=2, max=300))
+    description = fields.String()
+    base_price = fields.Decimal(as_string=True)
+    currency = fields.String()
+    pet_type = fields.String()
+    brand = fields.String()
+    weight = fields.Float()
+    weight_unit = fields.String()
+    is_featured = fields.Boolean()
 
 
 class AdminOrderSchema(Schema):

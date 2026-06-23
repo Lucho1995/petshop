@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 import { cartApi } from "@/api/cart";
 import { checkoutApi } from "@/api/checkout";
 import type { PaymentMethodResponse, ShippingMethodResponse } from "@/api/checkout";
+import { paymentsApi } from "@/api/payments";
 import { usersApi } from "@/api/users";
 import { useAppDispatch } from "@/store/hooks";
 import { setCart as setCartState } from "@/store/cartSlice";
@@ -35,6 +36,8 @@ export default function CheckoutPage() {
   const [notes, setNotes] = useState("");
   const [coupon, setCoupon] = useState("");
   const [sessionCreated, setSessionCreated] = useState(false);
+  const [isRedirectingToStripe, setIsRedirectingToStripe] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
   const { register, handleSubmit, reset, formState: { errors } } = useForm<NewAddressForm>();
 
@@ -89,13 +92,44 @@ export default function CheckoutPage() {
   // Complete checkout
   const completeMutation = useMutation({
     mutationFn: () => checkoutApi.complete(),
-    onSuccess: () => {
-      toast.success("¡Pedido creado con éxito!");
+    onSuccess: (res) => {
+      const data = res.data;
+      console.log("[Checkout] complete response:", data);
       queryClient.invalidateQueries({ queryKey: ["cart"] });
+
+      // If Stripe is the selected provider, initiate payment and redirect to Stripe Checkout
+      if (data.payment_provider === "stripe" && data.order_id) {
+        setIsRedirectingToStripe(true);
+        const returnUrl = `${window.location.origin}/payment-result`;
+        paymentsApi
+          .create({ order_id: data.order_id, provider: "stripe", return_url: returnUrl })
+          .then((paymentRes) => {
+            console.log("[Checkout] payment created:", paymentRes.data);
+            if (paymentRes.data.redirect_url) {
+              window.location.href = paymentRes.data.redirect_url;
+            } else {
+              setIsRedirectingToStripe(false);
+              setCheckoutError("El proveedor de pago no devolvió una URL de redirección.");
+            }
+          })
+          .catch((err: unknown) => {
+            console.error("[Checkout] payment creation failed:", err);
+            setIsRedirectingToStripe(false);
+            const axiosErr = err as { response?: { data?: { message?: string } } };
+            const msg = axiosErr?.response?.data?.message || "Error al iniciar el pago con Stripe";
+            setCheckoutError(msg);
+          });
+        return;
+      }
+
+      toast.success("¡Pedido creado con éxito!");
       navigate("/orders");
     },
-    onError: () => {
-      toast.error("Error al confirmar el pedido");
+    onError: (err: unknown) => {
+      console.error("[Checkout] complete error:", err);
+      const axiosErr = err as { response?: { data?: { message?: string } } };
+      const msg = axiosErr?.response?.data?.message || "Error al confirmar el pedido";
+      setCheckoutError(msg);
     },
   });
 
@@ -151,32 +185,28 @@ export default function CheckoutPage() {
   };
 
   const handleConfirm = () => {
-    // Ensure session exists, then update notes and complete
+    setCheckoutError(null);
+    // Always sync all current selections to the backend before completing
     const doComplete = () => {
-      if (notes) {
-        updateCheckoutMutation.mutate({ notes }, {
-          onSuccess: () => completeMutation.mutate(),
-        });
-      } else {
-        completeMutation.mutate();
-      }
+      completeMutation.mutate();
+    };
+
+    const updateData: Record<string, string | null> = {
+      shipping_address_id: selectedAddress,
+      shipping_method_id: selectedShipping,
+      payment_method_id: selectedPayment,
+      coupon_code: coupon || null,
+      notes: notes || null,
     };
 
     if (!checkout) {
       createCheckoutMutation.mutate(undefined, {
         onSuccess: () => {
-          // After creating, set all selections
-          updateCheckoutMutation.mutate({
-            shipping_address_id: selectedAddress,
-            shipping_method_id: selectedShipping,
-            payment_method_id: selectedPayment,
-            coupon_code: coupon || null,
-            notes: notes || null,
-          }, { onSuccess: () => completeMutation.mutate() });
+          updateCheckoutMutation.mutate(updateData, { onSuccess: doComplete });
         },
       });
     } else {
-      doComplete();
+      updateCheckoutMutation.mutate(updateData, { onSuccess: doComplete });
     }
   };
 
@@ -229,6 +259,10 @@ export default function CheckoutPage() {
   const total = checkout ? Number(checkout.total) : subtotal + shippingCost + tax + surcharge - discount;
 
   const canConfirm = selectedAddress && selectedShipping && selectedPayment;
+
+  const selectedPaymentProvider = paymentMethods?.find(
+    (m: PaymentMethodResponse) => m.id === selectedPayment
+  )?.provider;
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -423,6 +457,17 @@ export default function CheckoutPage() {
                         onChange={() => handleSelectPayment(method.id)}
                         className="accent-primary-600"
                       />
+                      {method.provider === "stripe" ? (
+                        <svg className="w-6 h-6 text-[#635BFF] shrink-0" viewBox="0 0 28 28" fill="currentColor">
+                          <path d="M13.98 22.5c-2.3 0-4.1-.6-5.2-1.5-.9-.7-1.3-1.6-1.3-2.8V4.5c0-.6.4-1 1-1h10.8c.6 0 1 .4 1 1v6.6c0 .6-.4 1-1 1h-8.5v6c0 .8.6 1.4 1.4 1.4h4.8c.3 0 .5-.2.5-.5v-.6c0-.3-.2-.5-.5-.5h-3.7c-.3 0-.5-.2-.5-.5v-1.8c0-.3.2-.5.5-.5h4.7c.6 0 1 .4 1 1v2.9c0 1.2-.4 2.1-1.3 2.8-1.1.9-2.9 1.5-5.2 1.5zm-.9-12.9h7.2v-4.2h-8.6v4.2c.7 0 1 .4 1.4 0z"/>
+                        </svg>
+                      ) : method.provider === "mercadopago" ? (
+                        <svg className="w-6 h-6 text-[#00BCF2] shrink-0" viewBox="0 0 28 28" fill="currentColor">
+                          <path d="M14 4C8.48 4 4 8.48 4 14s4.48 10 10 10 10-4.48 10-10S19.52 4 14 4zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/>
+                        </svg>
+                      ) : (
+                        <Wallet className="w-5 h-5 text-gray-400 shrink-0" />
+                      )}
                       <div>
                         <p className="font-medium text-gray-200">{method.name}</p>
                         {method.description && (
@@ -446,6 +491,11 @@ export default function CheckoutPage() {
                 <p className="text-sm text-gray-500">Cargando medios de pago...</p>
               )}
             </div>
+            {selectedPaymentProvider === "stripe" && (
+              <div className="mt-3 p-3 bg-[#635BFF]/10 border border-[#635BFF]/30 rounded-lg text-sm text-[#a8a0ff]">
+                Al confirmar serás redirigido a Stripe para completar el pago de forma segura.
+              </div>
+            )}
           </div>
 
           {/* 4. Notes & Coupon */}
@@ -542,12 +592,25 @@ export default function CheckoutPage() {
             <Button
               className="w-full mt-6"
               size="lg"
-              disabled={!canConfirm || completeMutation.isPending}
-              isLoading={completeMutation.isPending}
+              disabled={!canConfirm || completeMutation.isPending || isRedirectingToStripe}
+              isLoading={completeMutation.isPending || isRedirectingToStripe}
               onClick={handleConfirm}
             >
-              Confirmar pedido
+              {selectedPaymentProvider === "stripe"
+                ? "Pagar con Stripe →"
+                : selectedPaymentProvider === "mercadopago"
+                ? "Pagar con Mercado Pago →"
+                : "Confirmar pedido"}
             </Button>
+
+            {checkoutError && (
+              <div className="mt-3 p-3 bg-red-500/10 border border-red-500/30 rounded-lg">
+                <p className="text-sm text-red-400 font-medium">{checkoutError}</p>
+                <p className="text-xs text-red-500/70 mt-1">
+                  Si es un error de configuración de Stripe, revisá las claves en el archivo .env del backend.
+                </p>
+              </div>
+            )}
 
             {!canConfirm && (
               <p className="mt-2 text-xs text-red-500 text-center">

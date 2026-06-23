@@ -138,6 +138,48 @@ pytest
 | `APP_REDIS_URL` | URL de Redis (ElastiCache) |
 | `APP_CELERY_BROKER_URL` | Broker de Celery |
 | `APP_CELERY_RESULT_BACKEND` | Result backend de Celery |
+| `STRIPE_SECRET_KEY` | Stripe secret key (test/live) |
+| `STRIPE_WEBHOOK_SECRET` | Stripe webhook endpoint secret |
+
+## Payment Providers
+
+### Stripe
+
+The app uses **Stripe Checkout Sessions** for payment processing.
+
+**1. Configure environment variables:**
+
+```bash
+STRIPE_SECRET_KEY=sk_test_...
+STRIPE_PUBLISHABLE_KEY=pk_test_...
+STRIPE_WEBHOOK_SECRET=whsec_...
+```
+
+**2. Register Stripe as a payment method** in the admin panel (`/admin/payment-methods`):
+- **Code**: `stripe`
+- **Name**: `Tarjeta de crédito / débito`
+- **Provider**: `stripe`
+- Make sure it is **Active**
+
+**3. Webhook endpoint:**
+
+Stripe sends event notifications to:
+```
+POST /api/v1/payments/webhooks/stripe
+```
+
+Required events to listen for:
+- `checkout.session.completed` — confirms successful payment
+- `checkout.session.async_payment_failed` — payment failed
+- `checkout.session.expired` — session expired
+
+**4. Frontend flow:**
+1. User selects Stripe at checkout
+2. Order is created via `POST /api/v1/checkout/complete`
+3. Frontend calls `POST /api/v1/payments/` with `{ provider: "stripe", order_id, return_url }`
+4. User is redirected to Stripe Checkout via `redirect_url`
+5. After payment, Stripe redirects back to `return_url` (`/payment-result`)
+6. Webhook updates order status asynchronously
 
 ### AWS Prerequisites
 

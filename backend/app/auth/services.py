@@ -2,6 +2,8 @@ from flask_jwt_extended import create_access_token, create_refresh_token
 
 from app.extensions import db
 from app.auth.models import User, Role
+from app.events.dispatcher import emit
+from app.events.events import UserRegisteredEvent
 from app.shared.errors import ConflictError, UnauthorizedError, NotFoundError
 
 
@@ -26,6 +28,12 @@ class AuthService:
         )
         user.set_password(data["password"])
         user.save()
+
+        emit(UserRegisteredEvent(
+            user_id=user.id,
+            email=user.email,
+            first_name=user.first_name,
+        ))
 
         tokens = AuthService._generate_tokens(user)
         return {

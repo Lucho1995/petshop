@@ -40,6 +40,12 @@ def list_products():
     return jsonify(paginate(query, products_schema)), 200
 
 
+@products_bp.route("/featured", methods=["GET"])
+def list_featured():
+    products = ProductService.list_featured_products(limit=10)
+    return jsonify(products_schema.dump(products)), 200
+
+
 @products_bp.route("/<product_id>", methods=["GET"])
 def get_product(product_id):
     product = ProductService.get_product(product_id)

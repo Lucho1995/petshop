@@ -44,5 +44,10 @@ class PaymentProvider(ABC):
         pass
 
     @abstractmethod
-    def handle_webhook(self, payload: dict, headers: dict) -> PaymentResult:
+    def handle_webhook(self, payload, headers: dict) -> PaymentResult:
+        """Handle provider webhook.
+
+        :param payload: raw request body (bytes for Stripe, dict for MercadoPago)
+        :param headers: request headers dict
+        """
         pass
