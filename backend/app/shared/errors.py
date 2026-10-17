@@ -54,6 +54,14 @@ def register_error_handlers(app: Flask) -> None:
     def handle_not_found(error):
         return jsonify({"error": "Not found"}), 404
 
+    @app.errorhandler(413)
+    def handle_too_large(error):
+        return jsonify({"error": "Request body too large"}), 413
+
+    @app.errorhandler(429)
+    def handle_rate_limited(error):
+        return jsonify({"error": "Too many requests, try again later"}), 429
+
     @app.errorhandler(500)
     def handle_internal_error(error):
         return jsonify({"error": "Internal server error"}), 500

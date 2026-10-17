@@ -358,6 +358,7 @@ export default function CountriesPage() {
                     ) : provinces.length === 0 ? (
                       <p className="text-sm text-gray-500">No hay provincias registradas.</p>
                     ) : (
+                      <div className="overflow-x-auto">
                       <table className="w-full">
                         <thead className="border-b border-surface-600">
                           <tr>
@@ -393,6 +394,7 @@ export default function CountriesPage() {
                           ))}
                         </tbody>
                       </table>
+                      </div>
                     )}
                   </div>
                 )}

@@ -1,0 +1,31 @@
+{{- if .Values.beat.enabled }}
+# Celery beat: enqueues periodic tasks (e.g. appointment reminders).
+# Must run as exactly one replica, otherwise every job is scheduled twice.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "petshop.fullname" . }}-beat
+  labels:
+    app: petshop-beat
+    {{- include "petshop.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: petshop-beat
+  template:
+    metadata:
+      labels:
+        app: petshop-beat
+    spec:
+      containers:
+        - name: beat
+          image: {{ include "petshop.image" (dict "root" . "repository" .Values.worker.repository) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["celery", "-A", "app.celery_app:celery", "beat", "--loglevel=info", "--schedule=/tmp/celerybeat-schedule"]
+          {{- include "petshop.backendEnv" . | nindent 10 }}
+          resources:
+            {{- toYaml .Values.beat.resources | nindent 12 }}
+{{- end }}

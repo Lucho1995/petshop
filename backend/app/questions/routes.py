@@ -1,7 +1,12 @@
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
 
-from app.questions.schemas import question_schema, questions_schema, answer_schema
+from app.questions.schemas import (
+    question_schema,
+    questions_schema,
+    answer_schema,
+    answer_input_schema,
+)
 from app.questions.services import QuestionService
 from app.shared.pagination import paginate
 
@@ -19,7 +24,7 @@ def ask_question():
 @questions_bp.route("/<question_id>/answer", methods=["POST"])
 @jwt_required()
 def answer_question(question_id):
-    text = request.get_json().get("text", "")
+    text = answer_input_schema.load(request.get_json())["text"]
     answer = QuestionService.answer_question(get_jwt_identity(), question_id, text)
     return jsonify(answer_schema.dump(answer)), 201
 

@@ -6,7 +6,7 @@ from app.extensions import ma
 class AnswerSchema(ma.Schema):
     id = fields.String(dump_only=True)
     question_id = fields.String(required=True)
-    text = fields.String(required=True)
+    text = fields.String(required=True, validate=validate.Length(min=1, max=2000))
     responder_name = fields.Method("get_responder_name")
     created_at = fields.DateTime(dump_only=True)
 
@@ -31,3 +31,4 @@ class QuestionSchema(ma.Schema):
 question_schema = QuestionSchema()
 questions_schema = QuestionSchema(many=True)
 answer_schema = AnswerSchema()
+answer_input_schema = AnswerSchema(only=("text",))

@@ -1,3 +1,4 @@
+import bcrypt
 from flask_jwt_extended import create_access_token, create_refresh_token
 
 from app.extensions import db
@@ -5,6 +6,8 @@ from app.auth.models import User, Role
 from app.events.dispatcher import emit
 from app.events.events import UserRegisteredEvent
 from app.shared.errors import ConflictError, UnauthorizedError, NotFoundError
+
+_DUMMY_HASH = bcrypt.hashpw(b"timing-equalizer", bcrypt.gensalt())
 
 
 class AuthService:
@@ -45,7 +48,12 @@ class AuthService:
     @staticmethod
     def login(data: dict) -> dict:
         user = User.query.filter_by(email=data["email"]).first()
-        if not user or not user.check_password(data["password"]):
+        if not user:
+            # Spend the same bcrypt time as a real check so response timing
+            # doesn't reveal which emails are registered.
+            bcrypt.checkpw(data["password"].encode("utf-8"), _DUMMY_HASH)
+            raise UnauthorizedError("Invalid email or password")
+        if not user.check_password(data["password"]):
             raise UnauthorizedError("Invalid email or password")
 
         if not user.is_active:
@@ -63,6 +71,8 @@ class AuthService:
         user = User.get_by_id(user_id)
         if not user:
             raise NotFoundError("User not found")
+        if not user.is_active:
+            raise UnauthorizedError("Account is deactivated")
 
         access_token = create_access_token(
             identity=user.id,

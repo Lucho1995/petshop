@@ -130,6 +130,7 @@ export default function DashboardPage() {
               Ver todos
             </Link>
           </div>
+          <div className="overflow-x-auto">
           <table className="w-full">
             <thead className="bg-surface-700 border-y border-surface-600">
               <tr>
@@ -177,6 +178,7 @@ export default function DashboardPage() {
               )}
             </tbody>
           </table>
+          </div>
         </div>
       </div>
     </div>

@@ -21,6 +21,7 @@ from app.admin.schemas import (
     AdminCreateShippingMethodSchema,
     AdminCountrySchema,
     AdminProvinceSchema,
+    AdminShippingZoneSchema,
 )
 
 admin_bp = Blueprint("admin", __name__)
@@ -143,8 +144,8 @@ def list_orders():
 @admin_bp.route("/orders/<order_id>/status", methods=["PUT"])
 @admin_required
 def update_order_status(order_id):
-    data = request.get_json()
-    order = AdminService.update_order_status(order_id, data["status"])
+    status = (request.get_json(silent=True) or {}).get("status")
+    order = AdminService.update_order_status(order_id, status)
     return jsonify(AdminOrderSchema().dump(order))
 
 
@@ -273,7 +274,7 @@ def get_shipping_zones(sm_id):
 @admin_bp.route("/shipping-methods/<sm_id>/zones", methods=["PUT"])
 @admin_required
 def update_shipping_zones(sm_id):
-    zones = request.get_json()
+    zones = AdminShippingZoneSchema(many=True).load(request.get_json())
     sm = AdminService.update_shipping_method_zones(sm_id, zones)
     return jsonify(AdminShippingMethodSchema().dump(sm))
 

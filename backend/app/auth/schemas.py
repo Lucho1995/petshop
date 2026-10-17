@@ -13,11 +13,14 @@ class RegisterSchema(ma.Schema):
     first_name = fields.String(required=True, validate=validate.Length(min=1, max=100))
     last_name = fields.String(required=True, validate=validate.Length(min=1, max=100))
     phone = fields.String(validate=validate.Length(max=30))
+    website = fields.String(load_only=True)  # honeypot, must be empty
+    recaptcha_token = fields.String(load_only=True, validate=validate.Length(max=4096))
 
 
 class LoginSchema(ma.Schema):
     email = fields.Email(required=True)
-    password = fields.String(required=True, load_only=True)
+    password = fields.String(required=True, load_only=True, validate=validate.Length(max=128))
+    recaptcha_token = fields.String(load_only=True, validate=validate.Length(max=4096))
 
 
 class TokenSchema(ma.Schema):

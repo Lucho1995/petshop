@@ -15,6 +15,7 @@ from app.inventory.models import Inventory
 from app.orders.models import Order, OrderItem
 from app.reviews.models import Review
 from app.checkout.models import PaymentMethod, ShippingMethod
+from app.appointments.models import Veterinarian, VetSchedule
 
 app = create_app("development")
 
@@ -662,6 +663,44 @@ def seed():
                 db.session.add(sm)
         db.session.commit()
         print(f"  ✓ {len(shipping_methods_data)} Shipping Methods")
+
+        # --- Veterinarians and weekly schedules (clinic local time) ---
+        from datetime import time
+
+        vets_data = [
+            {
+                "first_name": "Lucía", "last_name": "Benítez", "license_number": "MV-10234",
+                "specialty": "Clínica general",
+                "bio": "Medicina preventiva, vacunación y controles de rutina para perros y gatos.",
+                # Mon-Fri 09:00-13:00
+                "blocks": [(d, time(9), time(13)) for d in range(5)],
+            },
+            {
+                "first_name": "Martín", "last_name": "Acosta", "license_number": "MV-11872",
+                "specialty": "Dermatología",
+                "bio": "Alergias, problemas de piel y pelaje. Atiende perros, gatos y conejos.",
+                # Mon, Wed, Fri 14:00-19:00
+                "blocks": [(d, time(14), time(19)) for d in (0, 2, 4)],
+            },
+            {
+                "first_name": "Sofía", "last_name": "Herrera", "license_number": "MV-12590",
+                "specialty": "Animales exóticos",
+                "bio": "Aves, reptiles, roedores y peces. Turnos los martes, jueves y sábados.",
+                # Tue/Thu 10:00-13:00 and 15:00-18:00, Sat 09:00-12:00
+                "blocks": [(d, time(10), time(13)) for d in (1, 3)]
+                + [(d, time(15), time(18)) for d in (1, 3)]
+                + [(5, time(9), time(12))],
+            },
+        ]
+        for vd in vets_data:
+            if Veterinarian.query.filter_by(license_number=vd["license_number"]).first():
+                continue
+            blocks = vd.pop("blocks")
+            vet = Veterinarian(**vd, slot_minutes=60, is_active=True)
+            vet.schedules = [VetSchedule(weekday=d, start_time=s, end_time=e) for d, s, e in blocks]
+            db.session.add(vet)
+        db.session.commit()
+        print(f"  ✓ {len(vets_data)} Veterinarians")
 
         print("\n✅ Seed completado!")
         print("   - Admin: admin@petshop.com / admin123")

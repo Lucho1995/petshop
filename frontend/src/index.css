@@ -40,6 +40,13 @@
   --color-white: var(--text-strong);
 }
 
+/* Never let a wide element create page-level horizontal scroll.
+   `clip` (unlike `hidden`) keeps position: sticky working. */
+html,
+body {
+  overflow-x: clip;
+}
+
 /* Dark theme (default) */
 :root {
   --surface-50: #f8fafc;

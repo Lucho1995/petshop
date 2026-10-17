@@ -1,6 +1,7 @@
 from flask import Flask
+from werkzeug.middleware.proxy_fix import ProxyFix
 
-from app.config import config_by_name
+from app.config import config_by_name, INSECURE_SECRET_DEFAULTS
 from app.extensions import (
     db,
     migrate,
@@ -9,6 +10,7 @@ from app.extensions import (
     cors,
     cache,
     limiter,
+    talisman,
 )
 
 
@@ -16,7 +18,12 @@ def create_app(config_name: str = "development") -> Flask:
     app = Flask(__name__)
     app.config.from_object(config_by_name[config_name])
 
+    # Trust one proxy hop (nginx / ALB) for client IP and scheme, so rate
+    # limiting keys on the real client and HTTPS is detected correctly.
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
     _load_keyvault_secrets(app)
+    _check_production_secrets(app, config_name)
     _register_extensions(app)
     _register_blueprints(app)
     _register_error_handlers(app)
@@ -49,6 +56,19 @@ def _load_keyvault_secrets(app: Flask) -> None:
     })
 
 
+def _check_production_secrets(app: Flask, config_name: str) -> None:
+    if config_name != "production":
+        return
+    insecure = [
+        key for key in ("SECRET_KEY", "JWT_SECRET_KEY")
+        if app.config.get(key) in INSECURE_SECRET_DEFAULTS
+    ]
+    if not app.config.get("RECAPTCHA_SECRET_KEY"):
+        insecure.append("RECAPTCHA_SECRET_KEY")
+    if insecure:
+        raise RuntimeError(f"Refusing to start: missing or insecure {', '.join(insecure)}")
+
+
 def _register_extensions(app: Flask) -> None:
     db.init_app(app)
     migrate.init_app(app, db)
@@ -57,6 +77,18 @@ def _register_extensions(app: Flask) -> None:
     cors.init_app(app)
     cache.init_app(app)
     limiter.init_app(app)
+    # Security headers. HTTP->HTTPS redirect happens at the ingress, so Flask
+    # doesn't force it (that would also break plain-HTTP health probes).
+    talisman.init_app(
+        app,
+        force_https=False,
+        strict_transport_security=True,
+        strict_transport_security_max_age=31536000,
+        content_security_policy={"default-src": "'none'", "frame-ancestors": "'none'"},
+        frame_options="DENY",
+        referrer_policy="strict-origin-when-cross-origin",
+        session_cookie_secure=app.config["SESSION_COOKIE_SECURE"],
+    )
 
 
 def _register_blueprints(app: Flask) -> None:
@@ -77,6 +109,7 @@ def _register_blueprints(app: Flask) -> None:
     from app.chat.routes import chat_bp
     from app.admin.routes import admin_bp
     from app.checkout.routes import checkout_bp
+    from app.appointments.routes import appointments_bp
     from app.shared.uploads import uploads_bp
 
     prefix = "/api/v1"
@@ -97,6 +130,7 @@ def _register_blueprints(app: Flask) -> None:
     app.register_blueprint(chat_bp, url_prefix=f"{prefix}/chat")
     app.register_blueprint(admin_bp, url_prefix=f"{prefix}/admin")
     app.register_blueprint(checkout_bp, url_prefix=f"{prefix}/checkout")
+    app.register_blueprint(appointments_bp, url_prefix=f"{prefix}/appointments")
     app.register_blueprint(uploads_bp, url_prefix=f"{prefix}/uploads")
 
     @app.get(f"{prefix}/health")

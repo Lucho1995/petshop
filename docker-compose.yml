@@ -67,6 +67,25 @@ services:
       redis:
         condition: service_healthy
 
+  beat:
+    build:
+      context: ./backend
+      target: beat
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql://petshop:petshop@db:5432/petshop
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
   pgadmin:
     image: dpage/pgadmin4:latest
     environment:
@@ -86,6 +105,8 @@ services:
   frontend:
     build:
       context: ./frontend
+      args:
+        VITE_RECAPTCHA_SITE_KEY: ${VITE_RECAPTCHA_SITE_KEY:-}
     ports:
       - "80:80"
     depends_on:

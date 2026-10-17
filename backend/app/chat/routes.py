@@ -5,6 +5,7 @@ from app.chat.schemas import (
     conversation_schema,
     conversations_schema,
     message_schema,
+    message_input_schema,
     messages_schema,
     start_conversation_schema,
 )
@@ -39,6 +40,6 @@ def get_messages(conversation_id):
 @chat_bp.route("/conversations/<conversation_id>/messages", methods=["POST"])
 @jwt_required()
 def send_message(conversation_id):
-    text = request.get_json().get("text", "")
+    text = message_input_schema.load(request.get_json())["text"]
     msg = ChatService.send_message(get_jwt_identity(), conversation_id, text)
     return jsonify(message_schema.dump(msg)), 201

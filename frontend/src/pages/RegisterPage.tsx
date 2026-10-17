@@ -1,5 +1,8 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { preloadRecaptcha } from "@/utils/recaptcha";
+import { isAxiosError } from "axios";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { safeRedirect } from "@/utils/redirect";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { authApi } from "@/api/auth";
@@ -14,6 +17,10 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const redirectTo = safeRedirect(searchParams.get("redirect"));
+
+  useEffect(preloadRecaptcha, []);
 
   const onSubmit = async (data: RegisterPayload) => {
     setLoading(true);
@@ -21,9 +28,18 @@ export default function RegisterPage() {
       const res = await authApi.register(data);
       dispatch(setCredentials(res.data));
       toast.success("Cuenta creada exitosamente!");
-      navigate("/");
-    } catch {
-      toast.error("Error al crear la cuenta");
+      navigate(redirectTo);
+    } catch (err) {
+      const status = isAxiosError(err) ? err.response?.status : undefined;
+      toast.error(
+        status === 409
+          ? "Ya existe una cuenta con ese email"
+          : status === 429
+            ? "Demasiados intentos. Esperá unos minutos y volvé a probar."
+            : status === 400
+              ? "No pudimos verificar que no seas un robot. Intentá de nuevo."
+              : "Error al crear la cuenta"
+      );
     } finally {
       setLoading(false);
     }
@@ -71,6 +87,11 @@ export default function RegisterPage() {
             label="Teléfono (opcional)"
             {...register("phone")}
           />
+          {/* Honeypot: hidden from people, bots that fill every field get rejected by the API */}
+          <div aria-hidden="true" className="absolute -left-[9999px] w-px h-px overflow-hidden">
+            <label htmlFor="website">No completar este campo</label>
+            <input id="website" type="text" tabIndex={-1} autoComplete="off" {...register("website")} />
+          </div>
           <Button type="submit" className="w-full" isLoading={loading}>
             Crear cuenta
           </Button>
@@ -78,7 +99,9 @@ export default function RegisterPage() {
 
         <p className="mt-4 text-center text-sm text-gray-400">
           ¿Ya tenés cuenta?{" "}
-          <Link to="/login" className="text-primary-600 hover:underline font-medium">
+          <Link
+            to={redirectTo === "/" ? "/login" : `/login?redirect=${encodeURIComponent(redirectTo)}`}
+            className="text-primary-600 hover:underline font-medium">
             Ingresá
           </Link>
         </p>

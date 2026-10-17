@@ -110,6 +110,7 @@ npm run dev
 | Questions | `/api/v1/questions` | Product Q&A |
 | Notifications | `/api/v1/notifications` | User notifications |
 | Chat | `/api/v1/chat` | Buyer-seller conversations |
+| Appointments | `/api/v1/appointments` | Vet professionals, availability, booking, cancel/reschedule, clinic agenda |
 
 ## Testing
 
@@ -134,12 +135,19 @@ pytest
 | `AWS_DEPLOY_ROLE_ARN` | ARN del rol IAM para OIDC (permisos: ECR push, EKS describe) |
 | `APP_SECRET_KEY` | Flask `SECRET_KEY` de producción |
 | `APP_JWT_SECRET_KEY` | JWT secret de producción |
+| `APP_RECAPTCHA_SECRET_KEY` | Secret key de reCAPTCHA v3 (obligatoria en producción) |
 | `APP_DATABASE_URL` | URL de PostgreSQL (RDS) |
 | `APP_REDIS_URL` | URL de Redis (ElastiCache) |
 | `APP_CELERY_BROKER_URL` | Broker de Celery |
 | `APP_CELERY_RESULT_BACKEND` | Result backend de Celery |
 | `STRIPE_SECRET_KEY` | Stripe secret key (test/live) |
 | `STRIPE_WEBHOOK_SECRET` | Stripe webhook endpoint secret |
+
+### Required GitHub Variables
+
+| Variable | Description |
+|----------|-------------|
+| `RECAPTCHA_SITE_KEY` | Site key pública de reCAPTCHA v3, se embebe en el build del frontend |
 
 ## Payment Providers
 

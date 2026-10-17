@@ -43,7 +43,7 @@ export default function AdminSellersPage() {
     <div className="p-8">
       <h1 className="text-2xl font-bold text-white mb-6">Vendedores</h1>
 
-      <div className="bg-surface-800 rounded-xl border border-surface-600 overflow-hidden">
+      <div className="bg-surface-800 rounded-xl border border-surface-600 overflow-x-auto">
         <table className="w-full">
           <thead className="bg-surface-700 border-b border-surface-600">
             <tr>

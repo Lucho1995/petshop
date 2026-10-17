@@ -71,6 +71,8 @@ jobs:
         with:
           context: frontend
           push: true
+          build-args: |
+            VITE_RECAPTCHA_SITE_KEY=${{ vars.RECAPTCHA_SITE_KEY }}
           tags: ${{ steps.ecr.outputs.registry }}/petshop-frontend:${{ steps.meta.outputs.tag }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -107,6 +109,7 @@ jobs:
             --set secrets.REDIS_URL="${{ secrets.APP_REDIS_URL }}" \
             --set secrets.CELERY_BROKER_URL="${{ secrets.APP_CELERY_BROKER_URL }}" \
             --set secrets.CELERY_RESULT_BACKEND="${{ secrets.APP_CELERY_RESULT_BACKEND }}" \
+            --set secrets.RECAPTCHA_SECRET_KEY="${{ secrets.APP_RECAPTCHA_SECRET_KEY }}" \
             --wait --timeout 10m
 
       - name: Verify rollout

@@ -1,14 +1,22 @@
 import client from "./client";
 import type { AuthResponse, LoginPayload, RegisterPayload } from "@/types";
+import { getRecaptchaToken } from "@/utils/recaptcha";
 
+// Tokens travel only as httpOnly cookies; responses carry just the user.
 export const authApi = {
-  register: (data: RegisterPayload) =>
-    client.post<AuthResponse>("/auth/register", data),
+  register: async (data: RegisterPayload) =>
+    client.post<AuthResponse>("/auth/register", {
+      ...data,
+      recaptcha_token: await getRecaptchaToken("register"),
+    }),
 
-  login: (data: LoginPayload) =>
-    client.post<AuthResponse>("/auth/login", data),
+  login: async (data: LoginPayload) =>
+    client.post<AuthResponse>("/auth/login", {
+      ...data,
+      recaptcha_token: await getRecaptchaToken("login"),
+    }),
 
-  refresh: () => client.post<{ access_token: string }>("/auth/refresh"),
+  logout: () => client.post("/auth/logout"),
 
   changePassword: (data: { current_password: string; new_password: string }) =>
     client.put("/auth/change-password", data),

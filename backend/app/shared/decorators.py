@@ -19,6 +19,11 @@ def roles_required(*roles):
     return decorator
 
 
+def is_admin() -> bool:
+    """Whether the JWT on the current request belongs to an admin."""
+    return get_jwt().get("role") == "admin"
+
+
 def admin_required(fn):
     return roles_required("admin")(fn)
 

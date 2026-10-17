@@ -41,6 +41,6 @@ def cancel_order(order_id):
 @orders_bp.route("/<order_id>/status", methods=["PUT"])
 @admin_required
 def update_order_status(order_id):
-    status = request.get_json().get("status")
+    status = (request.get_json(silent=True) or {}).get("status")
     order = OrderService.update_status(order_id, status)
     return jsonify(order_schema.dump(order)), 200

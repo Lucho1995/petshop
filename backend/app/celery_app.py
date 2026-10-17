@@ -29,7 +29,16 @@ celery.autodiscover_tasks([
     "app.orders.tasks",
     "app.emails.tasks",
     "app.events.tasks",
+    "app.appointments.tasks",
 ])
+
+# Periodic jobs, run by a single `celery beat` process
+celery.conf.beat_schedule = {
+    "appointment-reminders": {
+        "task": "appointments.send_reminders",
+        "schedule": 15 * 60,  # every 15 minutes
+    },
+}
 
 
 def _get_or_create_app():

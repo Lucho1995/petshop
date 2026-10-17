@@ -211,3 +211,10 @@ class AdminProvinceSchema(Schema):
     is_active = fields.Boolean()
     created_at = fields.DateTime(dump_only=True)
     updated_at = fields.DateTime(dump_only=True)
+
+
+class AdminShippingZoneSchema(Schema):
+    name = fields.String(required=True, validate=validate.Length(min=1, max=100))
+    states = fields.List(fields.String(validate=validate.Length(max=100)), load_default=list)
+    zip_prefixes = fields.List(fields.String(validate=validate.Length(max=20)), load_default=list)
+    extra_cost = fields.Float(load_default=0, validate=validate.Range(min=0))

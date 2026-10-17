@@ -1,75 +1,60 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type { User } from "@/types";
 
+// The session itself lives in httpOnly cookies the JS can't read. We only
+// cache the (non-secret) user profile so the UI renders immediately; it is
+// re-validated against the API on startup.
 interface AuthState {
   user: User | null;
-  accessToken: string | null;
-  refreshToken: string | null;
   isAuthenticated: boolean;
 }
 
-function isTokenExpired(token: string): boolean {
+const USER_KEY = "user";
+
+function readCachedUser(): User | null {
   try {
-    const part = token.split(".")[1];
-    if (!part) return true;
-    const payload = JSON.parse(atob(part));
-    return payload.exp * 1000 < Date.now();
+    // Tokens used to be stored here; make sure no copy survives the upgrade
+    localStorage.removeItem("accessToken");
+    localStorage.removeItem("refreshToken");
+    const raw = localStorage.getItem(USER_KEY);
+    return raw ? (JSON.parse(raw) as User) : null;
   } catch {
-    return true;
+    return null;
   }
 }
 
-const storedToken = localStorage.getItem("accessToken");
-const storedRefresh = localStorage.getItem("refreshToken");
-const storedUser = localStorage.getItem("user");
-
-const tokenValid = storedToken ? !isTokenExpired(storedToken) : false;
-
-if (!tokenValid) {
-  localStorage.removeItem("accessToken");
-  localStorage.removeItem("refreshToken");
-  localStorage.removeItem("user");
+function writeCachedUser(user: User | null) {
+  try {
+    if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
+    else localStorage.removeItem(USER_KEY);
+  } catch {
+    // storage unavailable (private mode); the session still works via cookies
+  }
 }
 
+const cachedUser = readCachedUser();
+
 const initialState: AuthState = {
-  user: tokenValid && storedUser ? JSON.parse(storedUser) : null,
-  accessToken: tokenValid ? storedToken : null,
-  refreshToken: tokenValid ? storedRefresh : null,
-  isAuthenticated: tokenValid,
+  user: cachedUser,
+  isAuthenticated: cachedUser !== null,
 };
 
 const authSlice = createSlice({
   name: "auth",
   initialState,
   reducers: {
-    setCredentials(
-      state,
-      action: PayloadAction<{ user: User; access_token: string; refresh_token: string }>
-    ) {
+    setCredentials(state, action: PayloadAction<{ user: User }>) {
       state.user = action.payload.user;
-      state.accessToken = action.payload.access_token;
-      state.refreshToken = action.payload.refresh_token;
       state.isAuthenticated = true;
-
-      localStorage.setItem("accessToken", action.payload.access_token);
-      localStorage.setItem("refreshToken", action.payload.refresh_token);
-      localStorage.setItem("user", JSON.stringify(action.payload.user));
-    },
-    setAccessToken(state, action: PayloadAction<string>) {
-      state.accessToken = action.payload;
-      localStorage.setItem("accessToken", action.payload);
+      writeCachedUser(action.payload.user);
     },
     logout(state) {
       state.user = null;
-      state.accessToken = null;
-      state.refreshToken = null;
       state.isAuthenticated = false;
-      localStorage.removeItem("accessToken");
-      localStorage.removeItem("refreshToken");
-      localStorage.removeItem("user");
+      writeCachedUser(null);
     },
   },
 });
 
-export const { setCredentials, setAccessToken, logout } = authSlice.actions;
+export const { setCredentials, logout } = authSlice.actions;
 export default authSlice.reducer;

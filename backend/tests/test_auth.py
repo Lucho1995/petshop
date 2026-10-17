@@ -7,8 +7,10 @@ def test_register(client):
     })
     assert resp.status_code == 201
     data = resp.get_json()
-    assert "access_token" in data
-    assert "refresh_token" in data
+    # Tokens travel only as httpOnly cookies, never in the body
+    assert "access_token" not in data
+    assert client.get_cookie("access_token_cookie", path="/api/") is not None
+    assert client.get_cookie("refresh_token_cookie", path="/api/v1/auth/") is not None
     assert data["user"]["email"] == "newuser@example.com"
 
 
@@ -36,7 +38,8 @@ def test_login(client):
         "password": "Secure123!",
     })
     assert resp.status_code == 200
-    assert "access_token" in resp.get_json()
+    assert resp.get_json()["user"]["email"] == "login@example.com"
+    assert client.get_cookie("access_token_cookie", path="/api/") is not None
 
 
 def test_login_wrong_password(client):
@@ -56,3 +59,26 @@ def test_login_wrong_password(client):
 def test_protected_route_without_token(client):
     resp = client.get("/api/v1/users/me")
     assert resp.status_code == 401
+
+
+def test_mutation_without_csrf_header_is_rejected(client):
+    client.post("/api/v1/auth/register", json={
+        "email": "csrf@example.com",
+        "password": "Secure123!",
+        "first_name": "Csrf",
+        "last_name": "User",
+    })
+    resp = client.put("/api/v1/users/me", json={"first_name": "Hacked"})
+    assert resp.status_code == 401
+
+
+def test_logout_clears_session(client):
+    client.post("/api/v1/auth/register", json={
+        "email": "logout@example.com",
+        "password": "Secure123!",
+        "first_name": "Logout",
+        "last_name": "User",
+    })
+    assert client.get("/api/v1/users/me").status_code == 200
+    client.post("/api/v1/auth/logout")
+    assert client.get("/api/v1/users/me").status_code == 401

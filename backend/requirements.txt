@@ -45,6 +45,7 @@ stripe==13.0.0
 
 # Utils
 python-dotenv==1.1.0
+tzdata==2025.2  # IANA time zones for zoneinfo (Windows / slim images)
 gunicorn==23.0.0
 
 # Testing

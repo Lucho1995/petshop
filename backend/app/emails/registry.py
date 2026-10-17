@@ -56,3 +56,27 @@ ORDER_STATUS_UPDATE = register_email(
     subject="Tu pedido #{{ order_number }} cambió de estado",
     template="order_status_update.html",
 )
+
+APPOINTMENT_BOOKED = register_email(
+    key="appointment_booked",
+    subject="Turno confirmado {{ code }} - {{ date }} {{ time }} hs",
+    template="appointment.html",
+)
+
+APPOINTMENT_CANCELLED = register_email(
+    key="appointment_cancelled",
+    subject="Turno cancelado {{ code }}",
+    template="appointment.html",
+)
+
+APPOINTMENT_RESCHEDULED = register_email(
+    key="appointment_rescheduled",
+    subject="Turno reprogramado {{ code }} - {{ date }} {{ time }} hs",
+    template="appointment.html",
+)
+
+APPOINTMENT_REMINDER = register_email(
+    key="appointment_reminder",
+    subject="Recordatorio: tu turno del {{ date }} a las {{ time }} hs",
+    template="appointment.html",
+)

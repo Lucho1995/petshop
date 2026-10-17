@@ -24,8 +24,8 @@ class OrderSchema(ma.Schema):
     discount_amount = fields.Decimal(as_string=True, dump_only=True)
     total = fields.Decimal(as_string=True, dump_only=True)
     currency = fields.String(dump_only=True)
-    notes = fields.String()
-    coupon_code = fields.String()
+    notes = fields.String(validate=validate.Length(max=1000))
+    coupon_code = fields.String(validate=validate.Length(max=50))
     items = fields.Nested(OrderItemSchema, many=True, dump_only=True)
     created_at = fields.DateTime(dump_only=True)
 

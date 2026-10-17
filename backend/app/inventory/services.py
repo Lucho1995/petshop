@@ -1,10 +1,19 @@
 from app.extensions import db
 from app.inventory.models import Inventory, InventoryLog
 from app.products.models import ProductVariant
-from app.shared.errors import NotFoundError, AppError
+from app.shared.errors import NotFoundError, AppError, ForbiddenError
 
 
 class InventoryService:
+    @staticmethod
+    def check_variant_owner(variant_id: str, user_id: str, is_admin: bool = False) -> None:
+        """Raise unless the user is an admin or owns the variant's store."""
+        variant = ProductVariant.get_by_id(variant_id)
+        if not variant:
+            raise NotFoundError("Variant not found")
+        if not is_admin and variant.product.store.seller.user_id != user_id:
+            raise ForbiddenError("Not your product")
+
     @staticmethod
     def set_stock(variant_id: str, quantity: int, notes: str = None) -> Inventory:
         variant = ProductVariant.get_by_id(variant_id)

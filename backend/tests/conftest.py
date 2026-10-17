@@ -38,5 +38,7 @@ def auth_headers(client):
         "email": "test@example.com",
         "password": "Test1234!",
     })
-    token = resp.get_json()["access_token"]
-    return {"Authorization": f"Bearer {token}"}
+    # The session lives in httpOnly cookies kept by the test client; mutating
+    # requests only need to echo the CSRF cookie back.
+    csrf = client.get_cookie("csrf_access_token", path="/").value
+    return {"X-CSRF-TOKEN": csrf}

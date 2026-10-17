@@ -14,8 +14,8 @@ class InventorySchema(ma.Schema):
 
 
 class StockUpdateSchema(ma.Schema):
-    quantity = fields.Integer(required=True)
-    notes = fields.String()
+    quantity = fields.Integer(required=True, validate=validate.Range(min=0, max=1_000_000))
+    notes = fields.String(validate=validate.Length(max=500))
 
 
 inventory_schema = InventorySchema()

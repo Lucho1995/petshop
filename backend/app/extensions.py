@@ -6,6 +6,7 @@ from flask_cors import CORS
 from flask_caching import Cache
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+from flask_talisman import Talisman
 
 db = SQLAlchemy()
 migrate = Migrate()
@@ -14,3 +15,4 @@ ma = Marshmallow()
 cors = CORS()
 cache = Cache()
 limiter = Limiter(key_func=get_remote_address)
+talisman = Talisman()

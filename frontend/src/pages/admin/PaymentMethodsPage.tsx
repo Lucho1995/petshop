@@ -248,7 +248,7 @@ export default function PaymentMethodsPage() {
       )}
 
       {/* Table */}
-      <div className="bg-surface-800 rounded-xl border border-surface-600 overflow-hidden">
+      <div className="bg-surface-800 rounded-xl border border-surface-600 overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-surface-700 border-b border-surface-600">
             <tr>

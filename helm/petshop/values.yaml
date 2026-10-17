@@ -26,6 +26,16 @@ worker:
       cpu: 500m
       memory: 512Mi
 
+beat:
+  enabled: true           # periodic tasks (appointment reminders); always 1 replica
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
 frontend:
   repository: petshop-frontend
   replicas: 2
@@ -45,13 +55,18 @@ ingress:
     alb.ingress.kubernetes.io/scheme: internet-facing
     alb.ingress.kubernetes.io/target-type: ip
   host: ""                # e.g. petshop.example.com
+  # ACM certificate for the host. When set, the ALB listens on 443 and
+  # redirects all HTTP traffic to HTTPS. Required in production.
+  certificateArn: ""
 
 # Non-sensitive config injected as env vars
 config:
   FLASK_ENV: production
   AWS_REGION: us-east-1
   AWS_S3_BUCKET: petshop-images
-  CORS_ORIGINS: "*"
+  # Frontend and API share the ingress host, so no cross-origin access is
+  # needed. Set to the frontend URL only if it is served from another domain.
+  CORS_ORIGINS: ""
 
 # Sensitive values. In production prefer External Secrets Operator /
 # Secrets Store CSI driver pointing at AWS Secrets Manager.
@@ -62,6 +77,7 @@ secrets:
   REDIS_URL: ""
   CELERY_BROKER_URL: ""
   CELERY_RESULT_BACKEND: ""
+  RECAPTCHA_SECRET_KEY: ""
 
 migrations:
   enabled: true           # runs `flask db upgrade` as a Helm hook on install/upgrade

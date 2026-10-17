@@ -106,6 +106,10 @@ class OrderService:
 
     @staticmethod
     def update_status(order_id: str, status: str) -> Order:
+        valid = {v for k, v in vars(Order.Status).items() if not k.startswith("_")}
+        if status not in valid:
+            raise AppError(f"Invalid status. Allowed: {', '.join(sorted(valid))}")
+
         order = Order.get_by_id(order_id)
         if not order:
             raise NotFoundError("Order not found")

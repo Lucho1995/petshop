@@ -25,7 +25,19 @@ class BaseConfig:
     JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "jwt-change-me")
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=30)
     JWT_REFRESH_TOKEN_EXPIRES = timedelta(days=30)
-    JWT_TOKEN_LOCATION = ["headers"]
+    # Tokens live in httpOnly cookies (unreadable from JS, so XSS can't steal
+    # them). Mutating requests must echo the csrf_* cookie in X-CSRF-TOKEN.
+    JWT_TOKEN_LOCATION = ["cookies"]
+    JWT_COOKIE_SECURE = False
+    JWT_COOKIE_SAMESITE = "Lax"
+    JWT_COOKIE_CSRF_PROTECT = True
+    JWT_SESSION_COOKIE = False  # persist cookies until the token expires
+    JWT_ACCESS_COOKIE_PATH = "/api/"
+    JWT_REFRESH_COOKIE_PATH = "/api/v1/auth/"
+
+    # reCAPTCHA v3 (login/register). Empty secret disables the check outside production.
+    RECAPTCHA_SECRET_KEY = os.getenv("RECAPTCHA_SECRET_KEY", "")
+    RECAPTCHA_MIN_SCORE = float(os.getenv("RECAPTCHA_MIN_SCORE", "0.5"))
 
     # Redis / Cache
     REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
@@ -71,10 +83,26 @@ class BaseConfig:
 
     # CORS
     CORS_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
+    CORS_SUPPORTS_CREDENTIALS = True  # needed for auth cookies on cross-origin calls
 
     # Pagination
     DEFAULT_PAGE_SIZE = 20
     MAX_PAGE_SIZE = 100
+
+    # Vet appointments. Schedules are defined in the clinic's local time.
+    CLINIC_TIMEZONE = os.getenv("CLINIC_TIMEZONE", "America/Argentina/Buenos_Aires")
+    APPOINTMENT_BOOKING_WINDOW_DAYS = int(os.getenv("APPOINTMENT_BOOKING_WINDOW_DAYS", "60"))
+    APPOINTMENT_MIN_LEAD_MINUTES = int(os.getenv("APPOINTMENT_MIN_LEAD_MINUTES", "120"))
+    APPOINTMENT_CANCEL_MIN_HOURS = int(os.getenv("APPOINTMENT_CANCEL_MIN_HOURS", "4"))
+    APPOINTMENT_MAX_ACTIVE_PER_USER = int(os.getenv("APPOINTMENT_MAX_ACTIVE_PER_USER", "3"))
+
+    # Reject request bodies larger than this (uploads are capped at 5MB)
+    MAX_CONTENT_LENGTH = 6 * 1024 * 1024
+
+    # Cookies (auth uses bearer tokens, but anything that sets a cookie stays locked down)
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+    SESSION_COOKIE_SECURE = False
 
 
 class DevelopmentConfig(BaseConfig):
@@ -97,6 +125,13 @@ class ProductionConfig(BaseConfig):
     DEBUG = False
     SQLALCHEMY_ECHO = False
     RATELIMIT_DEFAULT = "100/hour"
+    SESSION_COOKIE_SECURE = True
+    JWT_COOKIE_SECURE = True
+    PREFERRED_URL_SCHEME = "https"
+
+
+# Placeholder values that must never reach production
+INSECURE_SECRET_DEFAULTS = {"change-me-in-production", "jwt-change-me", ""}
 
 
 config_by_name = {

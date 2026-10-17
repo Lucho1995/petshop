@@ -12,8 +12,6 @@ export interface User {
 }
 
 export interface AuthResponse {
-  access_token: string;
-  refresh_token: string;
   user: User;
 }
 
@@ -28,6 +26,7 @@ export interface RegisterPayload {
   first_name: string;
   last_name: string;
   phone?: string;
+  website?: string; // honeypot, must stay empty
 }
 
 // --- Address ---
@@ -211,4 +210,90 @@ export interface Notification {
   reference_type?: string;
   reference_id?: string;
   created_at: string;
+}
+
+// --- Vet appointments ---
+export type PetType = "dog" | "cat" | "bird" | "fish" | "rabbit" | "rodent" | "reptile" | "other";
+
+export type AppointmentStatus = "confirmed" | "cancelled" | "completed" | "no_show";
+
+export interface ScheduleBlock {
+  id?: string;
+  weekday: number; // 0 = Monday ... 6 = Sunday
+  start_time: string; // "HH:MM"
+  end_time: string;
+}
+
+export interface Veterinarian {
+  id: string;
+  first_name: string;
+  last_name: string;
+  full_name: string;
+  license_number: string;
+  specialty: string | null;
+  bio: string | null;
+  photo_url: string | null;
+  slot_minutes: number;
+  is_active: boolean;
+  schedules: ScheduleBlock[];
+}
+
+export interface TimeSlot {
+  start: string; // ISO 8601 with offset
+  end: string;
+}
+
+export interface Availability {
+  vet_id: string;
+  timezone: string;
+  slot_minutes: number;
+  cancel_min_hours: number;
+  bookable_from: string; // YYYY-MM-DD
+  bookable_until: string;
+  days: { date: string; slots: TimeSlot[] }[];
+}
+
+export interface Appointment {
+  id: string;
+  code: string;
+  vet: { id: string; full_name: string; specialty: string | null };
+  start_at: string;
+  end_at: string;
+  status: AppointmentStatus;
+  owner_name: string;
+  owner_phone: string;
+  owner_email: string;
+  pet_name: string;
+  pet_type: PetType;
+  pet_breed: string | null;
+  pet_age_years: number | null;
+  reason: string | null;
+  cancelled_at: string | null;
+  cancelled_by: "client" | "clinic" | null;
+  cancel_reason: string | null;
+  created_at: string;
+  can_modify: boolean;
+  // admin only
+  user_id?: string;
+  admin_notes?: string | null;
+}
+
+export interface BookAppointmentPayload {
+  vet_id: string;
+  start_at: string;
+  owner_name: string;
+  owner_phone: string;
+  owner_email: string;
+  pet_name: string;
+  pet_type: PetType;
+  pet_breed?: string | null;
+  pet_age_years?: number | null;
+  reason?: string | null;
+}
+
+export interface TimeOff {
+  id: string;
+  start_at: string;
+  end_at: string;
+  reason: string | null;
 }

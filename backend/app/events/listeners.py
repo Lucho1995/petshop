@@ -56,3 +56,53 @@ def on_user_registered(payload: dict) -> None:
 
     logger.info("Sending welcome email to user %s", user.email)
     EmailService.send_welcome(user)
+
+
+# --- Vet appointments ---
+
+_APPOINTMENT_NOTIFICATIONS = {
+    "booked": ("Turno confirmado", "Tu turno {code} quedó confirmado."),
+    "cancelled": ("Turno cancelado", "Tu turno {code} fue cancelado."),
+    "rescheduled": ("Turno reprogramado", "Tu turno {code} fue reprogramado."),
+}
+
+
+def _notify_appointment(payload: dict, kind: str) -> None:
+    from datetime import datetime
+
+    from app.appointments.models import Appointment
+    from app.notifications.services import NotificationService
+
+    appt = Appointment.query.get(payload.get("appointment_id"))
+    if not appt:
+        logger.warning("Appointment %s not found; skipping %s notice", payload.get("appointment_id"), kind)
+        return
+
+    previous = payload.get("previous_start_at")
+    EmailService.send_appointment_notice(
+        appt, kind, datetime.fromisoformat(previous) if previous else None
+    )
+    title, message = _APPOINTMENT_NOTIFICATIONS[kind]
+    NotificationService.create_notification(
+        user_id=appt.user_id,
+        type="appointment",
+        title=title,
+        message=message.format(code=appt.code),
+        reference_type="appointment",
+        reference_id=appt.id,
+    )
+
+
+@listen_for("appointment.booked")
+def on_appointment_booked(payload: dict) -> None:
+    _notify_appointment(payload, "booked")
+
+
+@listen_for("appointment.cancelled")
+def on_appointment_cancelled(payload: dict) -> None:
+    _notify_appointment(payload, "cancelled")
+
+
+@listen_for("appointment.rescheduled")
+def on_appointment_rescheduled(payload: dict) -> None:
+    _notify_appointment(payload, "rescheduled")

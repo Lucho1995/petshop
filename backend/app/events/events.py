@@ -46,3 +46,26 @@ class UserRegisteredEvent(DomainEvent):
     user_id: str
     email: str
     first_name: str
+
+
+@dataclass
+class AppointmentBookedEvent(DomainEvent):
+    event_type = "appointment.booked"
+    appointment_id: str
+    user_id: str
+
+
+@dataclass
+class AppointmentCancelledEvent(DomainEvent):
+    event_type = "appointment.cancelled"
+    appointment_id: str
+    user_id: str
+    cancelled_by: str  # "client" | "clinic"
+
+
+@dataclass
+class AppointmentRescheduledEvent(DomainEvent):
+    event_type = "appointment.rescheduled"
+    appointment_id: str
+    user_id: str
+    previous_start_at: str  # ISO 8601, UTC

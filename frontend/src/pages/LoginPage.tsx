@@ -1,5 +1,8 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { preloadRecaptcha } from "@/utils/recaptcha";
+import { isAxiosError } from "axios";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { safeRedirect } from "@/utils/redirect";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { authApi } from "@/api/auth";
@@ -14,6 +17,10 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const redirectTo = safeRedirect(searchParams.get("redirect"));
+
+  useEffect(preloadRecaptcha, []);
 
   const onSubmit = async (data: LoginPayload) => {
     setLoading(true);
@@ -21,9 +28,18 @@ export default function LoginPage() {
       const res = await authApi.login(data);
       dispatch(setCredentials(res.data));
       toast.success("Bienvenido!");
-      navigate("/");
-    } catch {
-      toast.error("Email o contraseña incorrectos");
+      navigate(redirectTo);
+    } catch (err) {
+      const status = isAxiosError(err) ? err.response?.status : undefined;
+      toast.error(
+        status === 429
+          ? "Demasiados intentos. Esperá unos minutos y volvé a probar."
+          : status === 401
+            ? "Email o contraseña incorrectos"
+            : status === 400
+              ? "No pudimos verificar que no seas un robot. Intentá de nuevo."
+              : "No se pudo iniciar sesión. Intentá de nuevo."
+      );
     } finally {
       setLoading(false);
     }
@@ -56,7 +72,9 @@ export default function LoginPage() {
 
         <p className="mt-4 text-center text-sm text-gray-400">
           ¿No tenés cuenta?{" "}
-          <Link to="/register" className="text-primary-600 hover:underline font-medium">
+          <Link
+            to={redirectTo === "/" ? "/register" : `/register?redirect=${encodeURIComponent(redirectTo)}`}
+            className="text-primary-600 hover:underline font-medium">
             Registrate
           </Link>
         </p>

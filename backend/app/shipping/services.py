@@ -3,7 +3,23 @@ from app.shipping.models import Shipment
 from app.shipping.adapters import get_adapter
 from app.orders.models import Order
 from app.auth.models import Address
-from app.shared.errors import NotFoundError, AppError
+from app.shared.errors import NotFoundError, AppError, ForbiddenError
+
+
+def _sells_in_order(order: Order, user_id: str) -> bool:
+    """Whether the user owns the store of at least one item in the order."""
+    return any(
+        item.variant.product.store.seller.user_id == user_id
+        for item in order.items
+    )
+
+
+def _check_order_access(order: Order, user_id: str, is_admin: bool) -> None:
+    """Buyer, a seller in the order, or an admin may see its shipment."""
+    if is_admin or order.user_id == user_id or _sells_in_order(order, user_id):
+        return
+    # Same response as a missing record so IDs can't be probed
+    raise NotFoundError("Shipment not found")
 
 
 class ShippingService:
@@ -18,10 +34,12 @@ class ShippingService:
         return sorted(all_quotes, key=lambda q: q.cost)
 
     @staticmethod
-    def create_shipment(order_id: str, carrier: str) -> Shipment:
+    def create_shipment(order_id: str, carrier: str, user_id: str, is_admin: bool = False) -> Shipment:
         order = Order.get_by_id(order_id)
         if not order:
             raise NotFoundError("Order not found")
+        if not is_admin and not _sells_in_order(order, user_id):
+            raise ForbiddenError("Not your order")
 
         if order.shipment:
             raise AppError("Shipment already exists for this order")
@@ -57,10 +75,11 @@ class ShippingService:
         return shipment
 
     @staticmethod
-    def track_shipment(shipment_id: str) -> dict:
+    def track_shipment(shipment_id: str, user_id: str, is_admin: bool = False) -> dict:
         shipment = Shipment.get_by_id(shipment_id)
         if not shipment:
             raise NotFoundError("Shipment not found")
+        _check_order_access(shipment.order, user_id, is_admin)
 
         adapter = get_adapter(shipment.carrier)
         info = adapter.track(shipment.tracking_number)
@@ -77,8 +96,9 @@ class ShippingService:
         }
 
     @staticmethod
-    def get_shipment_by_order(order_id: str) -> Shipment:
+    def get_shipment_by_order(order_id: str, user_id: str, is_admin: bool = False) -> Shipment:
         shipment = Shipment.query.filter_by(order_id=order_id).first()
         if not shipment:
             raise NotFoundError("Shipment not found")
+        _check_order_access(shipment.order, user_id, is_admin)
         return shipment
