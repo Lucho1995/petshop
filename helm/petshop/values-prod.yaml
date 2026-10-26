@@ -1,0 +1,22 @@
+# Production overrides (non-secret). Used by .github/workflows/deploy.yml.
+# Secrets are NOT here: they come from GitHub Secrets via --set secrets.*
+# See docs/DEPLOY-AWS.md for where each value comes from.
+
+ingress:
+  host: ""                # e.g. tienda.tudominio.com.ar
+  certificateArn: ""      # ACM certificate (same region as the cluster)
+
+serviceAccount:
+  annotations: {}
+    # eks.amazonaws.com/role-arn: arn:aws:iam::<account-id>:role/petshop-app
+
+config:
+  FLASK_ENV: production
+  AWS_REGION: us-east-1
+  AWS_S3_BUCKET: ""       # e.g. petshop-imagenes-prod (public product images)
+  AWS_S3_PRIVATE_BUCKET: ""  # e.g. petshop-privado-prod (pet photos, never public)
+  MAIL_BACKEND: console   # "smtp" once SES is set up
+  MAIL_SMTP_HOST: ""      # e.g. email-smtp.us-east-1.amazonaws.com
+  MAIL_SMTP_PORT: "587"
+  MAIL_DEFAULT_SENDER: "PetShop <no-reply@tudominio.com.ar>"
+  MAIL_FRONTEND_URL: ""   # e.g. https://tienda.tudominio.com.ar

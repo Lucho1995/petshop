@@ -1,6 +1,7 @@
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarCheck, Clock, ShieldCheck, Stethoscope, ChevronRight } from "lucide-react";
+import { CalendarCheck, Clock, Lock, ShieldCheck, Stethoscope, ChevronRight } from "lucide-react";
+import { loginUrlFor } from "@/utils/redirect";
 import { appointmentsApi } from "@/api/appointments";
 import { useAppSelector } from "@/store/hooks";
 import VetAvatar from "@/components/appointments/VetAvatar";
@@ -15,6 +16,10 @@ function attendedDays(vet: Veterinarian): string {
 
 export default function VetListPage() {
   const isAuthenticated = useAppSelector((s) => s.auth.isAuthenticated);
+  // Coming from a pet's profile ("Reservar turno para Toby"): keep the pet preselected
+  const [searchParams] = useSearchParams();
+  const petId = searchParams.get("pet");
+  const bookingPath = (vetId: string) => `/turnos/${vetId}${petId ? `?pet=${encodeURIComponent(petId)}` : ""}`;
   const { data: vets, isLoading, isError } = useQuery({
     queryKey: ["appointments", "vets"],
     queryFn: () => appointmentsApi.listVets().then((r) => r.data),
@@ -47,13 +52,34 @@ export default function VetListPage() {
             Tu horario queda reservado al confirmar
           </li>
         </ul>
-        {isAuthenticated && (
+        {isAuthenticated ? (
           <Link
             to="/mis-turnos"
             className="inline-flex items-center gap-1 mt-6 text-sm font-medium text-primary-500 hover:underline"
           >
             Ver mis turnos <ChevronRight className="w-4 h-4" aria-hidden="true" />
           </Link>
+        ) : (
+          <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-surface-600 bg-surface-800 p-4 sm:flex-row sm:items-center sm:justify-between" role="note">
+            <p className="flex items-start gap-2 text-sm text-gray-300">
+              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-primary-600" aria-hidden="true" />
+              Para ver los horarios disponibles y reservar necesitás iniciar sesión.
+            </p>
+            <div className="flex shrink-0 gap-2">
+              <Link
+                to={loginUrlFor("/turnos")}
+                className="rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-on-primary transition hover:bg-primary-700"
+              >
+                Ingresar
+              </Link>
+              <Link
+                to={`/register?redirect=${encodeURIComponent("/turnos")}`}
+                className="rounded-xl border border-surface-500 px-4 py-2.5 text-sm font-semibold text-gray-200 transition hover:border-primary-600 hover:text-primary-600"
+              >
+                Crear cuenta
+              </Link>
+            </div>
+          </div>
         )}
       </section>
 
@@ -80,7 +106,7 @@ export default function VetListPage() {
           {vets.map((vet) => (
             <Link
               key={vet.id}
-              to={`/turnos/${vet.id}`}
+              to={isAuthenticated ? bookingPath(vet.id) : loginUrlFor(bookingPath(vet.id))}
               className="group flex flex-col bg-surface-800 border border-surface-600 rounded-xl p-5 hover:border-primary-600 transition"
             >
               <div className="flex items-center gap-4">
@@ -95,7 +121,15 @@ export default function VetListPage() {
               <div className="mt-auto pt-4 flex items-center justify-between text-sm">
                 <span className="text-gray-400">{attendedDays(vet)}</span>
                 <span className="inline-flex items-center gap-1 font-medium text-primary-500 group-hover:underline">
-                  Ver turnos <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  {isAuthenticated ? (
+                    <>
+                      Ver turnos <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="w-4 h-4" aria-hidden="true" /> Ingresá para reservar
+                    </>
+                  )}
                 </span>
               </div>
             </Link>

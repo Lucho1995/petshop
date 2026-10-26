@@ -27,6 +27,14 @@ Flask-Caching==2.3.1
 # AWS
 boto3==1.38.29
 
+# Images (pet photos: re-encode, strip EXIF/GPS, resize)
+Pillow==11.3.0
+
+# Integrations (payment / shipping providers)
+requests==2.34.2
+cryptography==45.0.7     # credentials encrypted at rest (Fernet)
+defusedxml==0.7.1        # safe XML parsing for XML/SOAP carrier APIs (no XXE)
+
 # Observability
 opentelemetry-api==1.33.1
 opentelemetry-sdk==1.33.1

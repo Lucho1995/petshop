@@ -25,9 +25,8 @@ def get_payment(order_id):
 @payments_bp.route("/webhooks/<provider_name>", methods=["POST"])
 def payment_webhook(provider_name):
     # Pass raw body so Stripe can verify signatures
-    PaymentService.handle_webhook(
-        provider_name,
-        request.get_data(),
-        dict(request.headers),
-    )
+    try:
+        PaymentService.handle_webhook(provider_name, request.get_data(), dict(request.headers))
+    except KeyError:  # unknown gateway in the URL
+        return jsonify({"error": "Not found"}), 404
     return jsonify({"received": True}), 200

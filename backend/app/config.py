@@ -1,4 +1,5 @@
 import os
+import tempfile
 from datetime import timedelta
 
 from dotenv import load_dotenv
@@ -66,6 +67,12 @@ class BaseConfig:
     # AWS S3
     AWS_S3_BUCKET = os.getenv("AWS_S3_BUCKET", "petshop-images")
 
+    # Private files (pet photos, medical documents): never publicly readable.
+    # "local" keeps them on disk (dev); production uses a private S3 bucket.
+    PRIVATE_STORAGE_BACKEND = os.getenv("PRIVATE_STORAGE_BACKEND", "local")
+    PRIVATE_STORAGE_DIR = os.getenv("PRIVATE_STORAGE_DIR", "")  # default: <instance>/private_uploads
+    AWS_S3_PRIVATE_BUCKET = os.getenv("AWS_S3_PRIVATE_BUCKET", "")
+
     # AWS SNS (event bus)
     AWS_SNS_TOPIC_ARN = os.getenv("AWS_SNS_TOPIC_ARN", "")
 
@@ -76,6 +83,22 @@ class BaseConfig:
     STRIPE_SECRET_KEY = os.getenv("STRIPE_SECRET_KEY", "")
     STRIPE_WEBHOOK_SECRET = os.getenv("STRIPE_WEBHOOK_SECRET", "")
     STRIPE_PUBLISHABLE_KEY = os.getenv("STRIPE_PUBLISHABLE_KEY", "")
+
+    # Key that encrypts third-party credentials (carrier and payment gateway accounts).
+    # Generate with: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    CREDENTIALS_ENCRYPTION_KEY = os.getenv("CREDENTIALS_ENCRYPTION_KEY", "")
+
+    # Shipping quotes
+    # "store": each store ships its items with its own methods; "warehouse": all from a central warehouse
+    SHIPPING_FULFILLMENT_MODE = os.getenv("SHIPPING_FULFILLMENT_MODE", "store")
+    SHIPPING_WAREHOUSE_NAME = os.getenv("SHIPPING_WAREHOUSE_NAME", "PetShop")
+    SHIPPING_WAREHOUSE_POSTAL_CODE = os.getenv("SHIPPING_WAREHOUSE_POSTAL_CODE", "")
+    SHIPPING_WAREHOUSE_PROVINCE = os.getenv("SHIPPING_WAREHOUSE_PROVINCE", "")
+    SHIPPING_QUOTE_TTL_MINUTES = int(os.getenv("SHIPPING_QUOTE_TTL_MINUTES", "30"))
+    SHIPPING_QUOTE_CACHE_SECONDS = int(os.getenv("SHIPPING_QUOTE_CACHE_SECONDS", "1800"))
+    SHIPPING_DEFAULT_WEIGHT_KG = float(os.getenv("SHIPPING_DEFAULT_WEIGHT_KG", "1"))
+    SHIPPING_DEFAULT_DIMENSIONS_CM = (30, 20, 15)  # when a product has no package size
+    SHIPPING_MAX_PACKAGES = 10  # more units than this are quoted as one consolidated box
 
     # Rate Limiting
     RATELIMIT_STORAGE_URI = os.getenv("REDIS_URL", "redis://localhost:6379/0")
@@ -119,14 +142,20 @@ class TestingConfig(BaseConfig):
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=5)
     CACHE_TYPE = "SimpleCache"
     RATELIMIT_ENABLED = False
+    PRIVATE_STORAGE_BACKEND = "local"
+    PRIVATE_STORAGE_DIR = os.path.join(tempfile.gettempdir(), "petshop-test-private")
 
 
 class ProductionConfig(BaseConfig):
     DEBUG = False
     SQLALCHEMY_ECHO = False
-    RATELIMIT_DEFAULT = "100/hour"
+    # Global per-IP ceiling. A SPA page triggers several API calls and many shoppers
+    # share an IP (offices, mobile carriers), so keep it generous: abuse-prone
+    # endpoints (login, register, coupons) carry their own stricter limits.
+    RATELIMIT_DEFAULT = os.getenv("RATELIMIT_DEFAULT", "3000/hour;300/minute")
     SESSION_COOKIE_SECURE = True
     JWT_COOKIE_SECURE = True
+    PRIVATE_STORAGE_BACKEND = os.getenv("PRIVATE_STORAGE_BACKEND", "s3")
     PREFERRED_URL_SCHEME = "https"
 
 

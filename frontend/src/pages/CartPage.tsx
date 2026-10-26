@@ -54,8 +54,11 @@ export default function CartPage() {
         <ShoppingBag className="w-16 h-16 text-gray-600 mx-auto" />
         <h2 className="text-xl font-semibold text-white mt-4">Tu carrito está vacío</h2>
         <p className="text-gray-400 mt-2">Explorá nuestros productos y agregá los que más te gusten.</p>
-        <Link to="/products">
-          <Button className="mt-6">Ver productos</Button>
+        <Link
+          to="/products"
+          className="mt-6 inline-flex items-center justify-center rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-on-primary transition hover:bg-primary-700"
+        >
+          Ver productos
         </Link>
       </div>
     );

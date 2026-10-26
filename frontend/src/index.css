@@ -1,16 +1,23 @@
 @import "tailwindcss";
 
+/* `dark:` follows the theme chosen in the app (data-theme), not the OS */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Design system (UI UX Pro Max, see design-system/petshop/MASTER.md):
+   caring teal primary, pastel bento tints, Rubik + Nunito Sans.
+   Every text/background pair below was checked for WCAG AA (>= 4.5:1). */
 @theme {
-  --color-primary-50: #eff6ff;
-  --color-primary-100: #dbeafe;
-  --color-primary-200: #bfdbfe;
-  --color-primary-300: #93c5fd;
-  --color-primary-400: #60a5fa;
-  --color-primary-500: #3b82f6;
-  --color-primary-600: #2563eb;
-  --color-primary-700: #1d4ed8;
-  --color-primary-800: #1e40af;
-  --color-primary-900: #1e3a8a;
+  --font-sans: "Nunito Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Rubik", "Nunito Sans", ui-sans-serif, system-ui, sans-serif;
+
+  /* Light tints for subtle backgrounds; not used for text */
+  --color-primary-50: #f0fdfa;
+  --color-primary-100: #ccfbf1;
+  --color-primary-200: #99f6e4;
+  --color-primary-300: #5eead4;
+  --color-primary-400: #2dd4bf;
+  --color-primary-800: #115e59;
+  --color-primary-900: #134e4a;
 
   --color-accent-50: #fef3c7;
   --color-accent-100: #fde68a;
@@ -18,6 +25,11 @@
   --color-accent-500: #d97706;
   --color-accent-600: #b45309;
 
+  /* Text on red/destructive surfaces. Must stay white in both themes
+     (--color-white is remapped to the theme's strong text color). */
+  --color-on-danger: #ffffff;
+  /* Text over photos with a dark scrim, same in both themes */
+  --color-on-image: #ffffff;
 }
 
 /* Theme-aware tokens: utilities reference runtime CSS vars so the
@@ -37,7 +49,25 @@
   --color-gray-200: var(--text-1);
   --color-gray-300: var(--text-2);
   --color-gray-400: var(--text-3);
+  --color-gray-500: var(--text-muted);
+  --color-gray-600: var(--text-muted);
   --color-white: var(--text-strong);
+
+  /* Brand: dark mode uses a lighter tonal teal with dark text on it,
+     light mode a deeper teal with white text (Material tonal pairing). */
+  --color-primary-500: var(--primary);
+  --color-primary-600: var(--primary);
+  --color-primary-700: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
+
+  /* Pastel card backgrounds for the bento layout */
+  --color-tint-mint: var(--tint-mint);
+  --color-tint-sky: var(--tint-sky);
+  --color-tint-lilac: var(--tint-lilac);
+  --color-tint-peach: var(--tint-peach);
+
+  /* Chart series color, validated with the dataviz checks per theme */
+  --color-chart-1: var(--chart-1);
 }
 
 /* Never let a wide element create page-level horizontal scroll.
@@ -45,6 +75,47 @@
 html,
 body {
   overflow-x: clip;
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  text-wrap: balance;
+}
+
+/* Tailwind v4 resets buttons to the default cursor */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+select {
+  cursor: pointer;
+}
+
+/* Clear keyboard focus everywhere (mouse clicks don't show it) */
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* Loading skeletons stay still instead of pulsing */
+  .animate-pulse {
+    animation: none !important;
+  }
 }
 
 /* Dark theme (default) */
@@ -64,6 +135,15 @@ body {
   --text-1: #e5e7eb;
   --text-2: #d1d5db;
   --text-3: #9ca3af;
+  --text-muted: #94a3b8; /* 5.7:1 on cards */
+  --primary: #14b8a6; /* 5.9:1 as text on cards */
+  --primary-hover: #2dd4bf;
+  --on-primary: #000000; /* 8.4:1 on --primary */
+  --tint-mint: #10302d;
+  --tint-sky: #122539;
+  --tint-lilac: #1f1d36;
+  --tint-peach: #33231a;
+  --chart-1: #12a594;
   color-scheme: dark;
 }
 
@@ -75,14 +155,23 @@ body {
   --surface-300: #334155;
   --surface-400: #64748b;
   --surface-500: #cbd5e1;
-  --surface-600: #e2e8f0;
+  --surface-600: #e5e7eb;
   --surface-700: #f1f5f9;
   --surface-800: #ffffff;
   --surface-900: #f8fafc;
-  --surface-950: #f1f5f9;
+  --surface-950: #ffffff;
   --text-strong: #0f172a;
   --text-1: #1f2937;
   --text-2: #374151;
   --text-3: #4b5563;
+  --text-muted: #6b7280; /* 4.8:1 on white */
+  --primary: #0f766e; /* 5.5:1 as text on white */
+  --primary-hover: #115e59;
+  --on-primary: #ffffff; /* 5.5:1 on --primary */
+  --tint-mint: #e3f5f1;
+  --tint-sky: #e6f0fc;
+  --tint-lilac: #eeebfb;
+  --tint-peach: #fdefe3;
+  --chart-1: #0d9488;
   color-scheme: light;
 }

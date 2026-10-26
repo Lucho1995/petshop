@@ -10,6 +10,18 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Stable vendor chunks stay cached across deploys of app code
+        manualChunks: {
+          react: ["react", "react-dom", "react-router-dom"],
+          data: ["@tanstack/react-query", "@reduxjs/toolkit", "react-redux", "axios"],
+          motion: ["motion"],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

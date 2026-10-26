@@ -81,8 +81,15 @@ def free_starts(client, vet_id, day):
     return [s["start"] for s in resp.get_json()["days"][0]["slots"]]
 
 
+def test_availability_requires_login(app, vet, target_day):
+    resp = app.test_client().get(
+        f"/api/v1/appointments/veterinarians/{vet}/availability?from={target_day}&to={target_day}"
+    )
+    assert resp.status_code == 401
+
+
 def test_availability_lists_hourly_slots(app, vet, target_day):
-    starts = free_starts(app.test_client(), vet, target_day)
+    starts = free_starts(login_client(app), vet, target_day)
     assert len(starts) == 3
     assert datetime.fromisoformat(starts[0]) == datetime.fromisoformat(slot(app, target_day, 9))
 
@@ -213,3 +220,89 @@ def test_database_blocks_double_booking(app, vet, target_day):
         with pytest.raises(IntegrityError):
             db.session.commit()
         db.session.rollback()
+
+
+# --- Admin CRUD of veterinarians ---
+
+VET = {"first_name": "Laura", "last_name": "Paz", "specialty": "Cardiología", "slot_minutes": 60}
+
+
+def new_license():
+    return f"MV-{uuid.uuid4().hex[:8]}"
+
+
+def test_admin_vet_crud(app):
+    admin = login_client(app, role="admin")
+    base = "/api/v1/appointments/admin/veterinarians"
+
+    created = admin.post(base, json={**VET, "license_number": new_license()})
+    assert created.status_code == 201, created.get_json()
+    vet = created.get_json()
+    assert vet["is_active"] is True and vet["total_appointments"] == 0
+
+    assert any(v["id"] == vet["id"] for v in admin.get(base).get_json())
+    assert admin.get(f"{base}/{vet['id']}").get_json()["full_name"] == "Laura Paz"
+
+    updated = admin.put(f"{base}/{vet['id']}", json={"specialty": "Cirugía", "slot_minutes": 45})
+    assert updated.status_code == 200
+    assert updated.get_json()["specialty"] == "Cirugía" and updated.get_json()["slot_minutes"] == 45
+
+    off = admin.put(f"{base}/{vet['id']}/active", json={"is_active": False})
+    assert off.get_json()["is_active"] is False
+    # Inactive vets disappear from the public listing
+    public = app.test_client().get("/api/v1/appointments/veterinarians").get_json()
+    assert all(v["id"] != vet["id"] for v in public)
+
+    assert admin.delete(f"{base}/{vet['id']}").status_code == 200
+    assert admin.get(f"{base}/{vet['id']}").status_code == 404
+
+
+def test_admin_vet_validation(app):
+    admin = login_client(app, role="admin")
+    base = "/api/v1/appointments/admin/veterinarians"
+    lic = new_license()
+    assert admin.post(base, json={**VET, "license_number": lic}).status_code == 201
+    assert admin.post(base, json={**VET, "license_number": lic}).status_code == 409  # duplicate
+    assert admin.post(base, json={**VET, "license_number": new_license(), "photo_url": "javascript:alert(1)"}).status_code == 422
+    assert admin.post(base, json={**VET, "license_number": new_license(), "slot_minutes": 5}).status_code == 422
+    assert admin.post(base, json={"first_name": "Sin datos"}).status_code == 422
+
+
+def test_vet_with_history_cannot_be_deleted_or_deactivated(app, vet, target_day):
+    owner = login_client(app)
+    assert book(owner, vet, slot(app, target_day, 9)).status_code == 201
+    admin = login_client(app, role="admin")
+    base = "/api/v1/appointments/admin/veterinarians"
+
+    stats = admin.get(f"{base}/{vet}").get_json()
+    assert stats["upcoming_appointments"] == 1 and stats["total_appointments"] == 1
+    assert admin.put(f"{base}/{vet}/active", json={"is_active": False}).status_code == 409
+    assert admin.delete(f"{base}/{vet}").status_code == 409
+
+
+def test_customer_cannot_manage_vets(app, vet):
+    client = login_client(app)
+    base = "/api/v1/appointments/admin/veterinarians"
+    assert client.delete(f"{base}/{vet}").status_code == 403
+    assert client.put(f"{base}/{vet}", json={"specialty": "x"}).status_code == 403
+
+
+def test_admin_dashboard_stats(app):
+    admin = login_client(app, role="admin")
+    data = admin.get("/api/v1/admin/dashboard").get_json()
+    assert len(data["sales_by_day"]) == 14
+    assert {"date", "orders", "revenue"} <= set(data["sales_by_day"][0])
+    assert isinstance(data["appointments_today"], int) and isinstance(data["appointments_upcoming"], int)
+
+
+def test_admin_list_filters(app):
+    admin = login_client(app, role="admin")
+    target = login_client(app)  # creates a customer
+    email = target.get("/api/v1/users/me").get_json()["email"]
+    found = admin.get(f"/api/v1/admin/users?search={email[:8]}").get_json()["items"]
+    assert [u["email"] for u in found] == [email]
+    assert admin.get("/api/v1/admin/users?status=inactive").get_json()["items"] == []
+    assert admin.get("/api/v1/admin/orders?status=bogus").status_code == 400
+    assert admin.get("/api/v1/admin/products?status=featured").status_code == 200
+    assert admin.get("/api/v1/admin/stores?search=x").status_code == 200
+    assert admin.get("/api/v1/admin/sellers?status=pending").status_code == 200

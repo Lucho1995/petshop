@@ -101,6 +101,7 @@ jobs:
         run: |
           helm upgrade --install "$HELM_RELEASE" ./helm/petshop \
             --namespace "$K8S_NAMESPACE" --create-namespace \
+            -f ./helm/petshop/values-prod.yaml \
             --set image.registry="${{ needs.build-and-push.outputs.registry }}" \
             --set image.tag="${{ needs.build-and-push.outputs.image_tag }}" \
             --set secrets.SECRET_KEY="${{ secrets.APP_SECRET_KEY }}" \
@@ -110,6 +111,11 @@ jobs:
             --set secrets.CELERY_BROKER_URL="${{ secrets.APP_CELERY_BROKER_URL }}" \
             --set secrets.CELERY_RESULT_BACKEND="${{ secrets.APP_CELERY_RESULT_BACKEND }}" \
             --set secrets.RECAPTCHA_SECRET_KEY="${{ secrets.APP_RECAPTCHA_SECRET_KEY }}" \
+            --set secrets.CREDENTIALS_ENCRYPTION_KEY="${{ secrets.APP_CREDENTIALS_ENCRYPTION_KEY }}" \
+            --set secrets.STRIPE_SECRET_KEY="${{ secrets.STRIPE_SECRET_KEY }}" \
+            --set secrets.STRIPE_WEBHOOK_SECRET="${{ secrets.STRIPE_WEBHOOK_SECRET }}" \
+            --set secrets.MAIL_SMTP_USER="${{ secrets.APP_MAIL_SMTP_USER }}" \
+            --set secrets.MAIL_SMTP_PASSWORD="${{ secrets.APP_MAIL_SMTP_PASSWORD }}" \
             --wait --timeout 10m
 
       - name: Verify rollout

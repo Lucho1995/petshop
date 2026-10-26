@@ -4,6 +4,10 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Save, User as UserIcon, CheckCircle, Ban, MapPin, Plus, Pencil, Trash2, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { adminApi } from "@/api/admin";
+import { petsApi } from "@/api/pets";
+import PetAvatar from "@/components/pets/PetAvatar";
+import { PET_STATUS, ageLabel } from "@/utils/pets";
+import { petTypeLabel } from "@/utils/appointments";
 import Button from "@/components/ui/Button";
 
 interface AdminUser {
@@ -46,7 +50,40 @@ const emptyAddress = {
 };
 
 const addressInputClass =
-  "w-full px-3 py-2 border border-surface-500 bg-surface-700 text-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500";
+  "w-full px-3 py-2 border border-surface-600 bg-surface-800 text-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500";
+
+/** The client's pets (read-only: owners manage their profiles). */
+function PetsSection({ userId }: { userId: string }) {
+  const { data: pets, isLoading } = useQuery({
+    queryKey: ["admin", "users", userId, "pets"],
+    queryFn: () => petsApi.ofUser(userId).then((r) => r.data),
+  });
+
+  return (
+    <div className="bg-surface-800 rounded-2xl border border-surface-600 p-6 mt-6">
+      <h2 className="text-lg font-semibold text-white mb-4">Mascotas</h2>
+      {isLoading && <div className="h-16 animate-pulse rounded-xl bg-surface-700" />}
+      {pets && pets.length === 0 && <p className="text-sm text-gray-400">No cargó mascotas.</p>}
+      {pets && pets.length > 0 && (
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {pets.map((pet) => (
+            <li key={pet.id} className="flex items-start gap-3 rounded-xl border border-surface-600 p-3">
+              <PetAvatar pet={pet} className="h-12 w-12" />
+              <div className="min-w-0 text-sm">
+                <p className="font-semibold text-white">
+                  {pet.name}
+                  {pet.status !== "active" && <span className="ml-2 text-xs font-normal text-gray-400">({PET_STATUS[pet.status].label})</span>}
+                </p>
+                <p className="text-gray-400">{[petTypeLabel(pet.species), pet.breed, ageLabel(pet)].filter(Boolean).join(" · ")}</p>
+                {pet.allergies && <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">Alergias: {pet.allergies}</p>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 function AddressesSection({ userId }: { userId: string }) {
   const queryClient = useQueryClient();
@@ -114,7 +151,7 @@ function AddressesSection({ userId }: { userId: string }) {
   };
 
   return (
-    <div className="bg-surface-800 rounded-xl border border-surface-600 p-6 mt-6">
+    <div className="bg-surface-800 rounded-2xl border border-surface-600 p-6 mt-6">
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-lg font-semibold text-white">Direcciones</h2>
         {!showForm && (
@@ -242,7 +279,7 @@ function AddressesSection({ userId }: { userId: string }) {
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   onClick={() => startEdit(addr)}
-                  className="p-1.5 rounded-lg text-gray-500 hover:text-primary-600 hover:bg-primary-600/10 transition"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 transition hover:bg-surface-700 hover:text-primary-600"
                   title="Editar dirección"
                 >
                   <Pencil className="w-4 h-4" />
@@ -253,7 +290,7 @@ function AddressesSection({ userId }: { userId: string }) {
                       deleteMutation.mutate(addr.id);
                     }
                   }}
-                  className="p-1.5 rounded-lg text-gray-500 hover:text-red-500 hover:bg-red-500/10 transition"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 transition hover:bg-surface-700 hover:text-red-500"
                   title="Eliminar dirección"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -310,8 +347,8 @@ export default function UserEditPage() {
 
   if (isLoading) {
     return (
-      <div className="p-8 max-w-2xl">
-        <div className="bg-surface-800 rounded-xl border border-surface-600 p-6 animate-pulse space-y-4">
+      <div className="max-w-2xl">
+        <div className="bg-surface-800 rounded-2xl border border-surface-600 p-6 animate-pulse space-y-4">
           <div className="h-6 bg-surface-600 rounded w-1/3" />
           <div className="h-10 bg-surface-600 rounded" />
           <div className="h-10 bg-surface-600 rounded" />
@@ -323,7 +360,7 @@ export default function UserEditPage() {
 
   if (!user) {
     return (
-      <div className="p-8">
+      <div>
         <p className="text-gray-400">Cliente no encontrado.</p>
         <Link to="/admin/users" className="text-primary-600 hover:underline text-sm">
           Volver a usuarios
@@ -333,10 +370,10 @@ export default function UserEditPage() {
   }
 
   const inputClass =
-    "w-full px-3 py-2 border border-surface-500 bg-surface-700 text-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500";
+    "w-full px-3 py-2 border border-surface-600 bg-surface-800 text-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500";
 
   return (
-    <div className="p-8 max-w-2xl">
+    <div className="max-w-2xl">
       <div className="flex items-center gap-3 mb-6">
         <Link
           to="/admin/users"
@@ -344,11 +381,11 @@ export default function UserEditPage() {
         >
           <ArrowLeft className="w-5 h-5" />
         </Link>
-        <h1 className="text-2xl font-bold text-white">Editar cliente</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-white">Editar cliente</h1>
       </div>
 
       {/* Read-only info */}
-      <div className="bg-surface-800 rounded-xl border border-surface-600 p-6 mb-6">
+      <div className="bg-surface-800 rounded-2xl border border-surface-600 p-6 mb-6">
         <div className="flex items-center gap-4">
           <div className="w-14 h-14 bg-primary-100 text-primary-600 rounded-full flex items-center justify-center shrink-0">
             <UserIcon className="w-7 h-7" />
@@ -363,7 +400,7 @@ export default function UserEditPage() {
                   ? "bg-blue-100 text-blue-700"
                   : "bg-gray-100 text-gray-700"
               }`}>
-                {user.role || "customer"}
+                {({ admin: "Administrador", seller: "Vendedor", customer: "Cliente", vet: "Veterinario/a" } as Record<string, string>)[user.role || "customer"] ?? user.role}
               </span>
               <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium ${
                 form.is_active ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
@@ -385,7 +422,7 @@ export default function UserEditPage() {
           e.preventDefault();
           saveMutation.mutate();
         }}
-        className="bg-surface-800 rounded-xl border border-surface-600 p-6 space-y-4"
+        className="bg-surface-800 rounded-2xl border border-surface-600 p-6 space-y-4"
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -452,6 +489,8 @@ export default function UserEditPage() {
 
       {/* Addresses */}
       <AddressesSection userId={user.id} />
+
+      <PetsSection userId={user.id} />
     </div>
   );
 }

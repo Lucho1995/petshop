@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { motion } from "motion/react";
 import Button from "@/components/ui/Button";
+import { ENTER } from "@/utils/motion";
 
 interface Props {
   code: string;
@@ -12,14 +14,20 @@ export default function CancelAppointmentDialog({ code, isLoading, onConfirm, on
   const [reason, setReason] = useState("");
 
   return (
-    <div
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1, transition: ENTER }}
       className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 px-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="cancel-title"
       onKeyDown={(e) => e.key === "Escape" && onClose()}
     >
-      <div className="bg-surface-800 border border-surface-600 rounded-xl shadow-xl p-6 max-w-md w-full">
+      <motion.div
+        initial={{ opacity: 0, scale: 0.96 }}
+        animate={{ opacity: 1, scale: 1, transition: ENTER }}
+        className="bg-surface-800 border border-surface-600 rounded-xl shadow-xl p-6 max-w-md w-full"
+      >
         <h2 id="cancel-title" className="text-lg font-semibold text-white mb-2">
           Cancelar turno {code}
         </h2>
@@ -31,6 +39,7 @@ export default function CancelAppointmentDialog({ code, isLoading, onConfirm, on
         </label>
         <textarea
           id="cancel-reason"
+          autoFocus
           rows={3}
           maxLength={300}
           value={reason}
@@ -45,7 +54,7 @@ export default function CancelAppointmentDialog({ code, isLoading, onConfirm, on
             Cancelar turno
           </Button>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

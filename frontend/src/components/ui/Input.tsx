@@ -11,7 +11,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className="w-full">
         {label && (
-          <label htmlFor={id} className="block text-sm font-medium text-gray-300 mb-1">
+          <label htmlFor={id} className="block text-sm font-medium text-gray-300 mb-1.5">
             {label}
           </label>
         )}
@@ -19,14 +19,20 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
           ref={ref}
           id={id}
           className={cn(
-            "w-full px-3 py-2 border rounded-lg text-sm transition bg-surface-800 text-gray-200 placeholder:text-gray-500",
+            "w-full h-10 px-3 border rounded-xl text-sm transition bg-surface-800 text-gray-200 placeholder:text-gray-500",
             "focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent",
             error ? "border-red-500" : "border-surface-500",
             className
           )}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error && id ? `${id}-error` : undefined}
           {...props}
         />
-        {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+        {error && (
+          <p id={id ? `${id}-error` : undefined} role="alert" className="mt-1 text-sm text-red-500">
+            {error}
+          </p>
+        )}
       </div>
     );
   }

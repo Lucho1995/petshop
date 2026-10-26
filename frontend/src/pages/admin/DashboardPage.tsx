@@ -1,7 +1,28 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Users, Package, ShoppingCart, Store, DollarSign, UserCheck } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  ArrowRight,
+  CalendarClock,
+  DollarSign,
+  Package,
+  ShoppingCart,
+  Store,
+  UserCheck,
+  Users,
+} from "lucide-react";
 import { adminApi } from "@/api/admin";
+import {
+  Badge,
+  PageHeader,
+  Panel,
+  TableEmpty,
+  TableSkeleton,
+} from "@/components/admin/ui";
+import { table } from "@/components/admin/styles";
+import { BarList, StatCard, TrendChart } from "@/components/admin/charts";
+import { ORDER_STATUS, ORDER_STATUS_ORDER, ORDER_TONE, formatMoney, formatMoneyCompact, formatOrderDate } from "@/utils/orders";
+import { cn } from "@/utils/cn";
 
 interface DashboardStats {
   total_users: number;
@@ -12,6 +33,9 @@ interface DashboardStats {
   pending_sellers: number;
   revenue: number;
   orders_by_status: Record<string, number>;
+  sales_by_day: { date: string; orders: number; revenue: number }[];
+  appointments_today: number;
+  appointments_upcoming: number;
 }
 
 interface AdminOrder {
@@ -24,163 +48,241 @@ interface AdminOrder {
   created_at: string;
 }
 
-function StatCard({ icon: Icon, label, value, color }: {
-  icon: React.ElementType;
-  label: string;
-  value: string | number;
-  color: string;
-}) {
-  return (
-    <div className="bg-surface-800 rounded-xl border border-surface-600 p-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-gray-400">{label}</p>
-          <p className="text-2xl font-bold text-white mt-1">{value}</p>
-        </div>
-        <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${color}`}>
-          <Icon className="w-6 h-6 text-white" />
-        </div>
-      </div>
-    </div>
-  );
-}
+const dayLabel = (iso: string) =>
+  new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
 
-const statusMeta: Record<string, { label: string; badge: string; dot: string }> = {
-  pending: { label: "Pendiente", badge: "bg-yellow-100 text-yellow-800", dot: "bg-yellow-500" },
-  confirmed: { label: "Confirmado", badge: "bg-blue-100 text-blue-800", dot: "bg-blue-500" },
-  processing: { label: "Procesando", badge: "bg-blue-100 text-blue-800", dot: "bg-sky-500" },
-  shipped: { label: "Enviado", badge: "bg-purple-100 text-purple-800", dot: "bg-purple-500" },
-  delivered: { label: "Entregado", badge: "bg-green-100 text-green-800", dot: "bg-green-500" },
-  cancelled: { label: "Cancelado", badge: "bg-red-100 text-red-800", dot: "bg-red-500" },
-  refunded: { label: "Reembolsado", badge: "bg-gray-100 text-gray-800", dot: "bg-gray-500" },
-};
-
-const getStatus = (status: string) =>
-  statusMeta[status] || { label: status, badge: "bg-gray-100 text-gray-800", dot: "bg-gray-500" };
+type Metric = "revenue" | "orders";
 
 export default function DashboardPage() {
-  const { data: stats, isLoading } = useQuery<DashboardStats>({
+  const [metric, setMetric] = useState<Metric>("revenue");
+
+  const { data: stats, isLoading, isError } = useQuery<DashboardStats>({
     queryKey: ["admin", "dashboard"],
     queryFn: () => adminApi.dashboard().then((r) => r.data),
   });
 
   const { data: recentOrders, isLoading: ordersLoading } = useQuery({
     queryKey: ["admin", "dashboard", "recent-orders"],
-    queryFn: () => adminApi.listOrders({ page: 1, per_page: 5 }).then((r) => r.data),
+    queryFn: () => adminApi.listOrders({ page: 1, per_page: 6 }).then((r) => r.data),
   });
 
-  if (isLoading) {
-    return (
-      <div className="p-8">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="bg-surface-800 rounded-xl border border-surface-600 p-6 animate-pulse">
-              <div className="h-4 bg-surface-600 rounded w-1/3 mb-3" />
-              <div className="h-8 bg-surface-600 rounded w-1/2" />
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
+  const series = stats?.sales_by_day ?? [];
+  const revenue14 = series.reduce((s, d) => s + d.revenue, 0);
+  const orders14 = series.reduce((s, d) => s + d.orders, 0);
 
-  if (!stats) return null;
+  const statusItems = ORDER_STATUS_ORDER.filter((s) => stats?.orders_by_status[s]).map((s) => ({
+    key: s,
+    value: stats!.orders_by_status[s]!,
+    label: <Badge tone={ORDER_TONE[s]}>{ORDER_STATUS[s]?.label ?? s}</Badge>,
+  }));
 
   return (
-    <div className="p-8">
-      <h1 className="text-2xl font-bold text-white mb-6">Dashboard</h1>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        <StatCard icon={DollarSign} label="Ingresos" value={`$${stats.revenue.toLocaleString("es-AR")}`} color="bg-green-500" />
-        <StatCard icon={ShoppingCart} label="Pedidos" value={stats.total_orders} color="bg-blue-500" />
-        <StatCard icon={Users} label="Usuarios" value={stats.total_users} color="bg-purple-500" />
-        <StatCard icon={Package} label="Productos" value={stats.total_products} color="bg-orange-500" />
-        <StatCard icon={Store} label="Tiendas" value={stats.total_stores} color="bg-cyan-500" />
-        <StatCard icon={UserCheck} label="Vendedores pendientes" value={stats.pending_sellers} color="bg-red-500" />
-      </div>
-
-      <div className="mt-8 grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Orders by status */}
-        <div className="bg-surface-800 rounded-xl border border-surface-600 p-6">
-          <h2 className="text-lg font-semibold text-white mb-4">Pedidos por estado</h2>
-          {Object.keys(stats.orders_by_status).length === 0 ? (
-            <p className="text-sm text-gray-500">No hay pedidos aún</p>
-          ) : (
-            <ul className="space-y-3">
-              {Object.entries(stats.orders_by_status).map(([status, count]) => (
-                <li key={status} className="flex items-center justify-between">
-                  <span className="flex items-center gap-2 text-sm text-gray-300">
-                    <span className={`w-2.5 h-2.5 rounded-full ${getStatus(status).dot}`} />
-                    {getStatus(status).label}
-                  </span>
-                  <span className="text-sm font-bold text-white bg-surface-700 rounded-full px-2.5 py-0.5">
-                    {count}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        {/* Recent orders */}
-        <div className="lg:col-span-2 bg-surface-800 rounded-xl border border-surface-600 overflow-hidden">
-          <div className="flex items-center justify-between p-6 pb-4">
-            <h2 className="text-lg font-semibold text-white">Últimos pedidos</h2>
-            <Link to="/admin/orders" className="text-sm text-primary-600 hover:underline">
-              Ver todos
+    <>
+      <PageHeader
+        title="Dashboard"
+        description="Resumen de la tienda y la veterinaria."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to="/home"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-surface-500 px-4 py-2.5 text-sm font-semibold text-gray-200 transition hover:border-primary-600 hover:text-primary-600"
+            >
+              <Store className="h-4 w-4" aria-hidden="true" /> Ir a la tienda
+            </Link>
+            <Link
+              to="/admin/orders"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-on-primary transition hover:bg-primary-700"
+            >
+              Ver pedidos <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
-          <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-surface-700 border-y border-surface-600">
-              <tr>
-                <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Pedido</th>
-                <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Cliente</th>
-                <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Total</th>
-                <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Estado</th>
-                <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Fecha</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-surface-600">
-              {ordersLoading ? (
-                Array.from({ length: 5 }).map((_, i) => (
-                  <tr key={i} className="animate-pulse">
-                    {Array.from({ length: 5 }).map((_, j) => (
-                      <td key={j} className="px-6 py-4"><div className="h-4 bg-surface-600 rounded w-20" /></td>
-                    ))}
-                  </tr>
-                ))
-              ) : !recentOrders?.items?.length ? (
-                <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-gray-500">No hay pedidos aún</td>
-                </tr>
-              ) : (
-                recentOrders.items.map((order: AdminOrder) => (
-                  <tr key={order.id} className="hover:bg-surface-700">
-                    <td className="px-6 py-4 text-sm font-medium text-white">#{order.order_number}</td>
-                    <td className="px-6 py-4">
-                      <p className="text-sm text-gray-200">{order.user_name}</p>
-                      <p className="text-xs text-gray-500">{order.user_email}</p>
-                    </td>
-                    <td className="px-6 py-4 text-sm font-medium text-primary-600">
-                      ${Number(order.total).toLocaleString("es-AR")}
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatus(order.status).badge}`}>
-                        {getStatus(order.status).label}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-sm text-gray-500">
-                      {new Date(order.created_at).toLocaleDateString("es-AR")}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-          </div>
-        </div>
+        }
+      />
+
+      {isError && (
+        <p className="mb-6 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-500">
+          No pudimos cargar las métricas. Recargá la página para intentar de nuevo.
+        </p>
+      )}
+
+      {/* KPI row */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {isLoading || !stats ? (
+          Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-32 animate-pulse rounded-2xl bg-surface-700" />)
+        ) : (
+          <>
+            <StatCard
+              label="Ingresos"
+              icon={DollarSign}
+              value={formatMoneyCompact(stats.revenue)}
+              hint={`${formatMoney(stats.revenue)} en total · ${formatMoneyCompact(revenue14)} en 14 días`}
+              trend={series.map((d) => d.revenue)}
+            />
+            <StatCard
+              label="Pedidos"
+              icon={ShoppingCart}
+              value={stats.total_orders.toLocaleString("es-AR")}
+              hint={`${orders14} en los últimos 14 días`}
+              trend={series.map((d) => d.orders)}
+              to="/admin/orders"
+            />
+            <StatCard
+              label="Turnos de hoy"
+              icon={CalendarClock}
+              value={stats.appointments_today}
+              hint={`${stats.appointments_upcoming} próximos confirmados`}
+              to="/admin/appointments"
+            />
+            <StatCard
+              label="Usuarios"
+              icon={Users}
+              value={stats.total_users.toLocaleString("es-AR")}
+              hint="Cuentas registradas"
+              to="/admin/users"
+            />
+          </>
+        )}
       </div>
-    </div>
+
+      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+        {/* Trend */}
+        <Panel
+          className="xl:col-span-2"
+          title={metric === "revenue" ? "Ingresos por día" : "Pedidos por día"}
+          description="Últimos 14 días · ingresos de pedidos pagos"
+          actions={
+            <div className="flex rounded-lg border border-surface-600 p-0.5" role="group" aria-label="Métrica">
+              {(
+                [
+                  ["revenue", "Ingresos"],
+                  ["orders", "Pedidos"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  onClick={() => setMetric(value)}
+                  aria-pressed={metric === value}
+                  className={cn(
+                    "rounded-md px-3 py-1 text-xs font-semibold transition",
+                    metric === value ? "bg-surface-700 text-white" : "text-gray-400 hover:text-white"
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          }
+        >
+          {isLoading ? (
+            <div className="h-[220px] animate-pulse rounded-xl bg-surface-700" />
+          ) : (
+            <TrendChart
+              ariaLabel={metric === "revenue" ? "Ingresos por día en los últimos 14 días" : "Pedidos por día en los últimos 14 días"}
+              format={(n) => (metric === "revenue" ? formatMoney(n) : `${n} ${n === 1 ? "pedido" : "pedidos"}`)}
+              data={series.map((d) => ({
+                label: dayLabel(d.date),
+                value: metric === "revenue" ? d.revenue : d.orders,
+                extra: metric === "revenue" ? [["Pedidos", String(d.orders)]] : [["Ingresos", formatMoney(d.revenue)]],
+              }))}
+            />
+          )}
+        </Panel>
+
+        {/* Orders by status */}
+        <Panel title="Pedidos por estado" description={stats ? `${stats.total_orders} pedidos en total` : undefined}>
+          {isLoading ? (
+            <div className="h-48 animate-pulse rounded-xl bg-surface-700" />
+          ) : statusItems.length ? (
+            <BarList items={statusItems} />
+          ) : (
+            <p className="text-sm text-gray-400">Todavía no hay pedidos.</p>
+          )}
+        </Panel>
+      </div>
+
+      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+        {/* Recent orders */}
+        <Panel
+          className="xl:col-span-2"
+          bodyClassName="p-0"
+          title="Últimos pedidos"
+          actions={
+            <Link to="/admin/orders" className="text-sm font-semibold text-primary-600 hover:underline">
+              Ver todos
+            </Link>
+          }
+        >
+          <div className="overflow-x-auto">
+            <table className={table.table}>
+              <thead className={table.thead}>
+                <tr>
+                  <th scope="col" className={table.th}>Pedido</th>
+                  <th scope="col" className={table.th}>Cliente</th>
+                  <th scope="col" className={table.th}>Estado</th>
+                  <th scope="col" className={table.thRight}>Total</th>
+                </tr>
+              </thead>
+              <tbody className={table.tbody}>
+                {ordersLoading && <TableSkeleton cols={4} rows={4} />}
+                {recentOrders?.items?.length === 0 && <TableEmpty cols={4}>Todavía no hay pedidos.</TableEmpty>}
+                {recentOrders?.items?.map((order: AdminOrder) => (
+                  <tr key={order.id} className={table.tr}>
+                    <td className={table.td}>
+                      <p className="font-semibold text-white">#{order.order_number}</p>
+                      <p className="text-xs text-gray-400">{formatOrderDate(order.created_at)}</p>
+                    </td>
+                    <td className={table.td}>
+                      <p className="text-gray-200">{order.user_name ?? "—"}</p>
+                      <p className="text-xs text-gray-400">{order.user_email}</p>
+                    </td>
+                    <td className={table.td}>
+                      <Badge tone={ORDER_TONE[order.status]}>{ORDER_STATUS[order.status]?.label ?? order.status}</Badge>
+                    </td>
+                    <td className={table.tdNum}>{formatMoney(order.total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+
+        {/* Catalog & partners */}
+        <Panel title="Catálogo y vendedores">
+          {stats ? (
+            <ul className="space-y-1">
+              {[
+                { to: "/admin/products", icon: Package, label: "Productos activos", value: stats.total_products },
+                { to: "/admin/stores", icon: Store, label: "Tiendas activas", value: stats.total_stores },
+                { to: "/admin/sellers", icon: UserCheck, label: "Vendedores", value: stats.total_sellers },
+              ].map(({ to, icon: Icon, label, value }) => (
+                <li key={to}>
+                  <Link to={to} className="flex items-center gap-3 rounded-xl px-2 py-2.5 transition hover:bg-surface-700">
+                    <Icon className="h-5 w-5 text-gray-400" aria-hidden="true" />
+                    <span className="flex-1 text-sm text-gray-300">{label}</span>
+                    <span className="font-semibold tabular-nums text-white">{value}</span>
+                  </Link>
+                </li>
+              ))}
+              {stats.pending_sellers > 0 && (
+                <li className="pt-2">
+                  <Link
+                    to="/admin/sellers"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-3 text-sm"
+                  >
+                    <Badge tone="warning">Pendiente</Badge>
+                    <span className="flex-1 text-gray-200">
+                      {stats.pending_sellers} {stats.pending_sellers === 1 ? "vendedor espera" : "vendedores esperan"} aprobación
+                    </span>
+                    <ArrowRight className="h-4 w-4 text-gray-400" aria-hidden="true" />
+                  </Link>
+                </li>
+              )}
+            </ul>
+          ) : (
+            <div className="h-40 animate-pulse rounded-xl bg-surface-700" />
+          )}
+        </Panel>
+      </div>
+    </>
   );
 }

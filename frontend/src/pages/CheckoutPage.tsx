@@ -1,19 +1,22 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useState, useEffect } from "react";
+import { isAxiosError } from "axios";
+import { Navigate, useNavigate } from "react-router-dom";
+import { couponErrorFromApi, couponReasonText } from "@/utils/promotions";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { MapPin, Plus, Truck, CreditCard, ShieldCheck, Wallet } from "lucide-react";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { cartApi } from "@/api/cart";
 import { checkoutApi } from "@/api/checkout";
-import type { PaymentMethodResponse, ShippingMethodResponse } from "@/api/checkout";
+import type { PaymentMethodResponse } from "@/api/checkout";
+import ShippingOptions, { type SelectionInput } from "@/components/checkout/ShippingOptions";
 import { paymentsApi } from "@/api/payments";
 import { usersApi } from "@/api/users";
 import { useAppDispatch } from "@/store/hooks";
 import { setCart as setCartState } from "@/store/cartSlice";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
-import type { Address } from "@/types";
+import type { Address, ShippingGroup } from "@/types";
 
 interface NewAddressForm {
   street: string;
@@ -30,7 +33,7 @@ export default function CheckoutPage() {
   const queryClient = useQueryClient();
   const dispatch = useAppDispatch();
   const [selectedAddress, setSelectedAddress] = useState<string>("");
-  const [selectedShipping, setSelectedShipping] = useState<string>("");
+  const [shippingGroups, setShippingGroups] = useState<ShippingGroup[]>([]);
   const [selectedPayment, setSelectedPayment] = useState<string>("");
   const [showNewAddress, setShowNewAddress] = useState(false);
   const [notes, setNotes] = useState("");
@@ -62,12 +65,6 @@ export default function CheckoutPage() {
     queryFn: () => usersApi.listAddresses().then((r) => r.data),
   });
 
-  // Fetch shipping methods from backend
-  const { data: shippingMethods } = useQuery({
-    queryKey: ["checkout", "shipping-methods"],
-    queryFn: () => checkoutApi.getShippingMethods().then((r) => r.data),
-  });
-
   // Fetch payment methods from backend
   const { data: paymentMethods } = useQuery({
     queryKey: ["checkout", "payment-methods"],
@@ -84,9 +81,24 @@ export default function CheckoutPage() {
 
   // Update checkout
   const updateCheckoutMutation = useMutation({
-    mutationFn: (data: Record<string, string | null | undefined>) => checkoutApi.update(data),
+    mutationFn: (data: Parameters<typeof checkoutApi.update>[0]) => checkoutApi.update(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["checkout"] });
+    },
+    onError: (err, vars) => {
+      queryClient.invalidateQueries({ queryKey: ["checkout"] });
+      if (vars.coupon_code) {
+        setCoupon("");
+        toast.error(couponErrorFromApi(err));
+      } else if (vars.shipping_selections) {
+        // Quote expired or the cart/address changed: get fresh prices
+        queryClient.invalidateQueries({ queryKey: ["shipping", "quote"] });
+        toast.error(isAxiosError(err) && err.response?.status === 409
+          ? "Los precios de envío se actualizaron. Elegí de nuevo."
+          : "No se pudo elegir ese envío");
+      } else {
+        toast.error("No se pudo actualizar el checkout");
+      }
     },
   });
 
@@ -95,19 +107,17 @@ export default function CheckoutPage() {
     mutationFn: () => checkoutApi.complete(),
     onSuccess: (res) => {
       const data = res.data;
-      console.log("[Checkout] complete response:", data);
       setCheckoutError(null);
       setOrderId(data.order_id);
       queryClient.invalidateQueries({ queryKey: ["cart"] });
 
-      // If Stripe is the selected provider, initiate payment and redirect to Stripe Checkout
-      if (data.payment_provider === "stripe" && data.order_id) {
+      // Online providers: start the payment and redirect. "manual" (transfer/cash) pays offline.
+      if (data.payment_provider && data.payment_provider !== "manual" && data.order_id) {
         setIsRedirectingToStripe(true);
-        const returnUrl = `${window.location.origin}/payment-result`;
+        const returnUrl = `${window.location.origin}/pedido-confirmado/${data.order_id}`;
         paymentsApi
-          .create({ order_id: data.order_id, provider: "stripe", return_url: returnUrl })
+          .create({ order_id: data.order_id, provider: data.payment_provider, return_url: returnUrl })
           .then((paymentRes) => {
-            console.log("[Checkout] payment created:", paymentRes.data);
             if (paymentRes.data.redirect_url) {
               window.location.href = paymentRes.data.redirect_url;
             } else {
@@ -115,24 +125,31 @@ export default function CheckoutPage() {
               setCheckoutError("El proveedor de pago no devolvió una URL de redirección.");
             }
           })
-          .catch((err: unknown) => {
-            console.error("[Checkout] payment creation failed:", err);
+          .catch(() => {
             setIsRedirectingToStripe(false);
-            const axiosErr = err as { response?: { data?: { message?: string } } };
-            const msg = axiosErr?.response?.data?.message || "Error al iniciar el pago con Stripe";
-            setCheckoutError(msg);
+            setCheckoutError("No se pudo iniciar el pago. Tu pedido quedó registrado: podés reintentar desde Mis pedidos.");
           });
         return;
       }
 
-      toast.success("¡Pedido creado con éxito!");
-      navigate("/orders");
+      // Thank-you page with the order summary (replace: "back" shouldn't reopen checkout)
+      navigate(`/pedido-confirmado/${data.order_id}`, { replace: true });
     },
     onError: (err: unknown) => {
-      console.error("[Checkout] complete error:", err);
-      const axiosErr = err as { response?: { data?: { message?: string } } };
-      const msg = axiosErr?.response?.data?.message || "Error al confirmar el pedido";
-      setCheckoutError(msg);
+      const status = isAxiosError(err) ? err.response?.status : undefined;
+      const apiMsg: string = (isAxiosError(err) && err.response?.data?.error) || "";
+      if (status === 409) {
+        // Shipping prices changed or a quote expired: refresh and let the customer review
+        queryClient.invalidateQueries({ queryKey: ["checkout"] });
+        queryClient.invalidateQueries({ queryKey: ["shipping", "quote"] });
+        setCheckoutError("Los precios de envío se actualizaron. Revisá el total y confirmá de nuevo.");
+      } else if (apiMsg.startsWith("Choose shipping")) {
+        setCheckoutError("Elegí el envío de cada tienda para continuar.");
+      } else if (apiMsg.toLowerCase().includes("stock")) {
+        setCheckoutError("Uno de los productos se quedó sin stock suficiente. Revisá tu carrito.");
+      } else {
+        setCheckoutError("No pudimos confirmar el pedido. Intentá de nuevo.");
+      }
     },
   });
 
@@ -170,10 +187,11 @@ export default function CheckoutPage() {
     updateCheckoutMutation.mutate({ shipping_address_id: id });
   };
 
-  const handleSelectShipping = (id: string) => {
-    setSelectedShipping(id);
-    updateCheckoutMutation.mutate({ shipping_method_id: id });
-  };
+  const { mutate: updateCheckout } = updateCheckoutMutation;
+  const handleChooseShipping = useCallback(
+    (entries: SelectionInput[]) => updateCheckout({ shipping_selections: entries }),
+    [updateCheckout]
+  );
 
   const handleSelectPayment = (id: string) => {
     setSelectedPayment(id);
@@ -182,8 +200,10 @@ export default function CheckoutPage() {
 
   const handleApplyCoupon = () => {
     if (coupon) {
-      updateCheckoutMutation.mutate({ coupon_code: coupon });
-      toast.success("Cupón aplicado");
+      updateCheckoutMutation.mutate(
+        { coupon_code: coupon },
+        { onSuccess: () => toast.success(`Cupón ${coupon} aplicado`) }
+      );
     }
   };
 
@@ -194,9 +214,9 @@ export default function CheckoutPage() {
       completeMutation.mutate();
     };
 
-    const updateData: Record<string, string | null> = {
+    // Shipping is already stored per store (signed quotes); don't overwrite it here
+    const updateData = {
       shipping_address_id: selectedAddress,
-      shipping_method_id: selectedShipping,
       payment_method_id: selectedPayment,
       coupon_code: coupon || null,
       notes: notes || null,
@@ -218,9 +238,6 @@ export default function CheckoutPage() {
     if (checkout?.shipping_address_id && !selectedAddress) {
       setSelectedAddress(checkout.shipping_address_id);
     }
-    if (checkout?.shipping_method_id && !selectedShipping) {
-      setSelectedShipping(checkout.shipping_method_id);
-    }
     if (checkout?.payment_method_id && !selectedPayment) {
       setSelectedPayment(checkout.payment_method_id);
     }
@@ -233,12 +250,6 @@ export default function CheckoutPage() {
       if (defaultAddr) setSelectedAddress(defaultAddr.id);
     }
   }, [addresses, selectedAddress]);
-
-  useEffect(() => {
-    if (shippingMethods && shippingMethods.length > 0 && !selectedShipping && shippingMethods[0]) {
-      setSelectedShipping(shippingMethods[0].id);
-    }
-  }, [shippingMethods, selectedShipping]);
 
   useEffect(() => {
     if (paymentMethods && paymentMethods.length > 0 && !selectedPayment && paymentMethods[0]) {
@@ -263,25 +274,28 @@ export default function CheckoutPage() {
     );
   }
 
-  // Don't redirect to cart while completing order or redirecting to Stripe
-  if ((!cart || cart.items.length === 0) && !completeMutation.isPending && !isRedirectingToStripe) {
-    navigate("/cart");
-    return null;
+  // Empty cart -> back to the cart page. Never after an order was placed:
+  // completing the checkout empties the cart, and that must not hide the
+  // confirmation (or the redirect to the payment provider).
+  if ((!cart || cart.items.length === 0) && !orderId && !completeMutation.isPending && !isRedirectingToStripe) {
+    return <Navigate to="/cart" replace />;
   }
 
   // Use checkout totals if available, otherwise estimate from cart
   const subtotal = checkout ? Number(checkout.subtotal) : cart?.total ?? 0;
-  const shippingCost = checkout ? Number(checkout.shipping_cost) : (
-    shippingMethods?.find((m) => m.id === selectedShipping)
-      ? Number(shippingMethods.find((m) => m.id === selectedShipping)!.base_cost)
-      : 0
-  );
+  const shippingCost = checkout ? Number(checkout.shipping_cost) : 0;
   const tax = checkout ? Number(checkout.tax_amount) : subtotal * 0.21;
   const surcharge = checkout ? Number(checkout.surcharge_amount) : 0;
   const discount = checkout ? Number(checkout.discount_amount) : 0;
   const total = checkout ? Number(checkout.total) : subtotal + shippingCost + tax + surcharge - discount;
 
-  const canConfirm = selectedAddress && selectedShipping && selectedPayment;
+  const selections = checkout?.shipping_selections ?? [];
+  const shippingReady =
+    shippingGroups.length > 0 && shippingGroups.every((g) => selections.some((s) => s.group_key === g.key));
+  const canConfirm = selectedAddress && selectedPayment && shippingReady;
+  // Only quote once the checkout has this address (selections are validated against it)
+  const addressSynced = !!checkout && checkout.shipping_address_id === selectedAddress;
+  const cartKey = cart ? cart.items.map((i) => `${i.variant_id}:${i.quantity}`).join(",") : "";
 
   const selectedPaymentProvider = paymentMethods?.find(
     (m: PaymentMethodResponse) => m.id === selectedPayment
@@ -410,49 +424,19 @@ export default function CheckoutPage() {
               <Truck className="w-5 h-5 text-primary-600" />
               <h2 className="text-lg font-semibold text-white">2. Método de envío</h2>
             </div>
-            <div className="space-y-3">
-              {shippingMethods && shippingMethods.length > 0 ? (
-                shippingMethods.map((method: ShippingMethodResponse) => (
-                  <label
-                    key={method.id}
-                    className={`flex items-center justify-between p-4 border rounded-lg cursor-pointer transition ${
-                      selectedShipping === method.id
-                        ? "border-primary-600 bg-primary-900/30"
-                        : "border-surface-500 hover:border-gray-500"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="radio"
-                        name="shipping"
-                        checked={selectedShipping === method.id}
-                        onChange={() => handleSelectShipping(method.id)}
-                        className="accent-primary-600"
-                      />
-                      <div>
-                        <p className="font-medium text-gray-200">{method.name}</p>
-                        <p className="text-sm text-gray-500">
-                          {method.estimated_days_min}-{method.estimated_days_max} días hábiles
-                          {method.description && ` · ${method.description}`}
-                        </p>
-                        {method.free_shipping_threshold && (
-                          <p className="text-xs text-green-500 mt-0.5">
-                            Gratis en compras mayores a ${Number(method.free_shipping_threshold).toLocaleString("es-AR")}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                    <span className="font-medium text-gray-200">
-                      {Number(method.base_cost) === 0
-                        ? "Gratis"
-                        : `$${Number(method.base_cost).toLocaleString("es-AR")}`}
-                    </span>
-                  </label>
-                ))
-              ) : (
-                <p className="text-sm text-gray-500">Cargando métodos de envío...</p>
-              )}
-            </div>
+            {addressSynced ? (
+              <ShippingOptions
+                addressId={selectedAddress}
+                cartKey={cartKey}
+                selections={selections}
+                onChoose={handleChooseShipping}
+                onGroups={setShippingGroups}
+              />
+            ) : (
+              <p className="text-sm text-gray-500">
+                {selectedAddress ? "Preparando las opciones de envío…" : "Elegí una dirección para ver las opciones de envío."}
+              </p>
+            )}
           </div>
 
           {/* 3. Payment Method */}
@@ -599,7 +583,28 @@ export default function CheckoutPage() {
                   <span>+${Math.round(surcharge).toLocaleString("es-AR")}</span>
                 </div>
               )}
-              {discount > 0 && (
+              {(checkout?.applied_promotions ?? []).map((p) => (
+                <div key={p.promotion_id} className="flex justify-between gap-3 text-green-600">
+                  <span className="min-w-0">
+                    {p.target === "shipping" ? "Envío: " : ""}
+                    {p.name}
+                    {p.coupon_code && <span className="ml-1 font-mono text-xs">({p.coupon_code})</span>}
+                  </span>
+                  <span className="shrink-0">-${Math.round(Number(p.amount)).toLocaleString("es-AR")}</span>
+                </div>
+              ))}
+              {checkout?.coupon_code && !checkout.coupon_error &&
+                !(checkout.applied_promotions ?? []).some((p) => p.coupon_code) && (
+                  <p className="rounded-lg bg-surface-700 p-2 text-xs text-gray-300" role="status">
+                    Tu cupón {checkout.coupon_code} no se suma a la promoción vigente: aplicamos el descuento que más te conviene.
+                  </p>
+                )}
+              {checkout?.coupon_code && checkout.coupon_error && (
+                <p className="rounded-lg bg-amber-500/10 p-2 text-xs text-amber-600" role="status">
+                  El cupón {checkout.coupon_code} ya no aplica: {couponReasonText(checkout.coupon_error)}
+                </p>
+              )}
+              {discount > 0 && !(checkout?.applied_promotions ?? []).length && (
                 <div className="flex justify-between text-green-600">
                   <span>Descuento</span>
                   <span>-${Math.round(discount).toLocaleString("es-AR")}</span>
@@ -636,7 +641,7 @@ export default function CheckoutPage() {
                       if (orderId && selectedPaymentProvider === "stripe") {
                         // Retry payment directly without re-completing checkout
                         setIsRedirectingToStripe(true);
-                        const returnUrl = `${window.location.origin}/payment-result`;
+                        const returnUrl = `${window.location.origin}/pedido-confirmado/${orderId}`;
                         paymentsApi
                           .create({ order_id: orderId, provider: "stripe", return_url: returnUrl })
                           .then((paymentRes) => {

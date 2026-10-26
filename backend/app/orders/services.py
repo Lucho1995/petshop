@@ -96,13 +96,23 @@ class OrderService:
         order = OrderService.get_order(order_id, user_id)
         if order.status not in (Order.Status.PENDING, Order.Status.CONFIRMED):
             raise AppError("Cannot cancel order in current status")
-
-        for item in order.items:
-            InventoryService.release_stock(item.variant_id, item.quantity, order.id)
-
-        order.status = Order.Status.CANCELLED
+        OrderService.cancel_and_release(order)
         db.session.commit()
         return order
+
+    @staticmethod
+    def cancel_and_release(order: Order) -> bool:
+        """Cancel a not-yet-shipped order and give its reserved stock back.
+
+        Shared by customer cancellation, failed/expired payments and the unpaid
+        order expiry task. Does not commit. Returns False if nothing was done.
+        """
+        if order.status not in (Order.Status.PENDING, Order.Status.CONFIRMED):
+            return False
+        for item in order.items:
+            InventoryService.release_stock(item.variant_id, item.quantity, order.id)
+        order.status = Order.Status.CANCELLED
+        return True
 
     @staticmethod
     def update_status(order_id: str, status: str) -> Order:

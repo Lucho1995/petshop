@@ -1,9 +1,24 @@
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Search, Eye, EyeOff, Star, StarOff, Pencil } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
+import { Eye, EyeOff, Pencil, Star } from "lucide-react";
 import { adminApi } from "@/api/admin";
+import {
+  ActiveBadge,
+  Badge,
+  PageHeader,
+  Pagination,
+  SearchInput,
+  TableEmpty,
+  TableSkeleton,
+  Toolbar,
+} from "@/components/admin/ui";
+import { field, iconButton, table } from "@/components/admin/styles";
+import { petTypeLabel } from "@/utils/appointments";
+import { formatMoney } from "@/utils/orders";
+import { useDebounced } from "@/utils/useDebounced";
+import { cn } from "@/utils/cn";
 
 interface AdminProduct {
   id: string;
@@ -19,140 +34,140 @@ interface AdminProduct {
 }
 
 export default function AdminProductsPage() {
+  const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const queryClient = useQueryClient();
+  const [status, setStatus] = useState("");
+  const debounced = useDebounced(search);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["admin", "products", page],
-    queryFn: () => adminApi.listProducts({ page, per_page: 20 }).then((r) => r.data),
+  const params = { page, per_page: 20, search: debounced || undefined, status: status || undefined };
+  const { data, isLoading, isFetching, isError } = useQuery({
+    queryKey: ["admin", "products", params],
+    queryFn: () => adminApi.listProducts(params).then((r) => r.data),
+    placeholderData: (prev) => prev,
   });
 
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
+
   const toggleMutation = useMutation({
-    mutationFn: (id: string) => adminApi.toggleProduct(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
-      toast.success("Producto actualizado");
+    mutationFn: (p: AdminProduct) => adminApi.toggleProduct(p.id),
+    onSuccess: (_r, p) => {
+      invalidate();
+      toast.success(p.is_active ? "Producto oculto de la tienda" : "Producto visible en la tienda");
     },
+    onError: () => toast.error("No se pudo actualizar el producto"),
   });
 
   const featureMutation = useMutation({
-    mutationFn: (id: string) => adminApi.featureProduct(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
-      toast.success("Producto actualizado");
+    mutationFn: (p: AdminProduct) => adminApi.featureProduct(p.id),
+    onSuccess: (_r, p) => {
+      invalidate();
+      toast.success(p.is_featured ? "Quitado de destacados" : "Agregado a destacados");
     },
+    onError: () => toast.error("No se pudo actualizar el producto"),
   });
 
-  const filteredItems = data?.items?.filter((p: AdminProduct) =>
-    !search || p.name.toLowerCase().includes(search.toLowerCase())
-  );
+  const items: AdminProduct[] = data?.items ?? [];
 
   return (
-    <div className="p-8">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-white">Productos</h1>
-        <div className="relative">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
-            type="text"
-            placeholder="Buscar..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 pr-4 py-2 border border-surface-500 bg-surface-800 text-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 placeholder:text-gray-500"
-          />
-        </div>
-      </div>
+    <>
+      <PageHeader title="Productos" description="Catálogo de todas las tiendas del marketplace." />
 
-      <div className="bg-surface-800 rounded-xl border border-surface-600 overflow-x-auto">
-        <table className="w-full">
-          <thead className="bg-surface-700 border-b border-surface-600">
+      <Toolbar>
+        <SearchInput
+          value={search}
+          onChange={(v) => {
+            setSearch(v);
+            setPage(1);
+          }}
+          placeholder="Nombre o marca"
+          label="Buscar productos"
+        />
+        <div className="w-44">
+          <label htmlFor="product-status" className="sr-only">Filtrar</label>
+          <select
+            id="product-status"
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setPage(1);
+            }}
+            className={field}
+          >
+            <option value="">Todos</option>
+            <option value="active">Activos</option>
+            <option value="inactive">Inactivos</option>
+            <option value="featured">Destacados</option>
+          </select>
+        </div>
+      </Toolbar>
+
+      <div className={table.wrapper}>
+        <table className={table.table}>
+          <thead className={table.thead}>
             <tr>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Producto</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Precio</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Tienda</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Tipo</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Estado</th>
-              <th className="px-6 py-3 text-xs font-medium text-gray-400 uppercase">Acciones</th>
+              <th scope="col" className={table.th}>Producto</th>
+              <th scope="col" className={table.th}>Tienda</th>
+              <th scope="col" className={table.th}>Mascota</th>
+              <th scope="col" className={table.th}>Estado</th>
+              <th scope="col" className={table.thRight}>Precio</th>
+              <th scope="col" className={table.th}><span className="sr-only">Acciones</span></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-surface-600">
-            {isLoading ? (
-              Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i} className="animate-pulse">
-                  {Array.from({ length: 6 }).map((_, j) => (
-                    <td key={j} className="px-6 py-4"><div className="h-4 bg-surface-600 rounded w-24" /></td>
-                  ))}
-                </tr>
-              ))
-            ) : (
-              filteredItems?.map((product: AdminProduct) => (
-                <tr key={product.id} className="hover:bg-surface-700">
-                  <td className="px-6 py-4">
-                    <div>
-                      <p className="text-sm font-medium text-white">{product.name}</p>
-                      {product.brand && <p className="text-xs text-gray-500">{product.brand}</p>}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 text-sm text-primary-600 font-medium">
-                    ${Number(product.base_price).toLocaleString("es-AR")}
-                  </td>
-                  <td className="px-6 py-4 text-sm text-gray-400">{product.store_name || "—"}</td>
-                  <td className="px-6 py-4 text-sm text-gray-400 capitalize">{product.pet_type || "—"}</td>
-                  <td className="px-6 py-4">
-                    <span className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${
-                      product.is_active ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
-                    }`}>
-                      {product.is_active ? "Activo" : "Inactivo"}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="flex items-center justify-center gap-2">
-                      <button
-                        onClick={() => toggleMutation.mutate(product.id)}
-                        className={`p-1.5 rounded-lg transition ${
-                          product.is_active
-                            ? "text-red-400 hover:bg-red-900/30"
-                            : "text-green-400 hover:bg-green-900/30"
-                        }`}
-                        title={product.is_active ? "Desactivar" : "Activar"}
-                      >
-                        {product.is_active ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                      <button
-                        onClick={() => featureMutation.mutate(product.id)}
-                        className={`p-1.5 rounded-lg transition ${
-                          product.is_featured
-                            ? "text-primary-600 hover:bg-primary-50"
-                            : "text-gray-500 hover:bg-surface-600"
-                        }`}
-                        title={product.is_featured ? "Quitar destacado" : "Destacar"}
-                      >
-                        {product.is_featured ? <Star className="w-4 h-4 fill-current" /> : <StarOff className="w-4 h-4" />}
-                      </button>
-                      <Link
-                        to={`/admin/products/${product.id}`}
-                        className="p-1.5 rounded-lg text-gray-500 hover:text-primary-600 hover:bg-primary-600/10 transition"
-                        title="Editar producto"
-                      >
-                        <Pencil className="w-4 h-4" />
-                      </Link>
-                    </div>
-                  </td>
-                </tr>
-              ))
+          <tbody className={cn(table.tbody, isFetching && !isLoading && "opacity-60")}>
+            {isLoading && <TableSkeleton cols={6} />}
+            {isError && <TableEmpty cols={6}>No se pudieron cargar los productos.</TableEmpty>}
+            {data && items.length === 0 && (
+              <TableEmpty cols={6}>{debounced || status ? "Ningún producto coincide con el filtro." : "Todavía no hay productos."}</TableEmpty>
             )}
+            {items.map((p) => (
+              <tr key={p.id} className={table.tr}>
+                <td className={table.td}>
+                  <Link to={`/admin/products/${p.id}`} className="font-medium text-white hover:text-primary-600">
+                    {p.name}
+                  </Link>
+                  <p className="text-xs text-gray-400">{p.brand || "Sin marca"}</p>
+                </td>
+                <td className={cn(table.td, "whitespace-nowrap")}>{p.store_name || "—"}</td>
+                <td className={cn(table.td, "whitespace-nowrap")}>{p.pet_type ? petTypeLabel(p.pet_type) : "—"}</td>
+                <td className={table.td}>
+                  <div className="flex flex-wrap gap-1.5">
+                    <ActiveBadge active={p.is_active} />
+                    {p.is_featured && <Badge tone="warning">Destacado</Badge>}
+                  </div>
+                </td>
+                <td className={table.tdNum}>{formatMoney(p.base_price)}</td>
+                <td className={table.td}>
+                  <div className="flex justify-end gap-1">
+                    <button
+                      onClick={() => featureMutation.mutate(p)}
+                      aria-label={p.is_featured ? `Quitar ${p.name} de destacados` : `Destacar ${p.name}`}
+                      aria-pressed={p.is_featured}
+                      title={p.is_featured ? "Quitar destacado" : "Destacar"}
+                      className={cn(iconButton, p.is_featured ? "text-amber-500" : "hover:text-amber-500")}
+                    >
+                      <Star className={cn("h-4 w-4", p.is_featured && "fill-current")} />
+                    </button>
+                    <button
+                      onClick={() => toggleMutation.mutate(p)}
+                      aria-label={p.is_active ? `Ocultar ${p.name}` : `Mostrar ${p.name}`}
+                      title={p.is_active ? "Ocultar de la tienda" : "Mostrar en la tienda"}
+                      className={cn(iconButton, "hover:text-primary-600")}
+                    >
+                      {p.is_active ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                    <Link to={`/admin/products/${p.id}`} aria-label={`Editar ${p.name}`} title="Editar" className={cn(iconButton, "hover:text-primary-600")}>
+                      <Pencil className="h-4 w-4" />
+                    </Link>
+                  </div>
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
 
-      {data?.pagination && data.pagination.pages > 1 && (
-        <div className="flex justify-center gap-2 mt-6">
-          <button disabled={!data.pagination.has_prev} onClick={() => setPage(page - 1)} className="px-4 py-2 border border-surface-500 text-gray-300 rounded-lg text-sm disabled:opacity-50">Anterior</button>
-          <span className="px-4 py-2 text-sm text-gray-400">{data.pagination.page} / {data.pagination.pages}</span>
-          <button disabled={!data.pagination.has_next} onClick={() => setPage(page + 1)} className="px-4 py-2 border border-surface-500 text-gray-300 rounded-lg text-sm disabled:opacity-50">Siguiente</button>
-        </div>
-      )}
-    </div>
+      <Pagination pagination={data?.pagination} onPage={setPage} />
+    </>
   );
 }

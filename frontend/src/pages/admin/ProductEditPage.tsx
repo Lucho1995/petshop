@@ -16,6 +16,9 @@ interface AdminProduct {
   brand: string | null;
   weight: number | null;
   weight_unit: string | null;
+  length_cm: number | null;
+  width_cm: number | null;
+  height_cm: number | null;
   is_active: boolean;
   is_featured: boolean;
   store_name: string | null;
@@ -23,7 +26,7 @@ interface AdminProduct {
 }
 
 const inputClass =
-  "w-full px-3 py-2 border border-surface-500 bg-surface-700 text-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500";
+  "w-full px-3 py-2 border border-surface-600 bg-surface-800 text-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500";
 
 export default function ProductEditPage() {
   const { id } = useParams<{ id: string }>();
@@ -50,7 +53,7 @@ export default function ProductEditPage() {
 
   if (isLoading || !product) {
     return (
-      <div className="p-8 space-y-4 animate-pulse">
+      <div className="space-y-4 animate-pulse">
         <div className="h-6 bg-surface-700 rounded w-48" />
         <div className="h-4 bg-surface-700 rounded w-full" />
         <div className="h-4 bg-surface-700 rounded w-full" />
@@ -63,7 +66,7 @@ export default function ProductEditPage() {
   };
 
   return (
-    <div className="p-8 max-w-3xl mx-auto">
+    <div className="max-w-3xl">
       <div className="flex items-center gap-3 mb-6">
         <Link
           to="/admin/products"
@@ -72,10 +75,10 @@ export default function ProductEditPage() {
           <ArrowLeft className="w-5 h-5" />
         </Link>
         <Package className="w-6 h-6 text-primary-600" />
-        <h1 className="text-2xl font-bold text-white">Editar producto</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-white">Editar producto</h1>
       </div>
 
-      <div className="bg-surface-800 rounded-xl border border-surface-600 p-6 space-y-4">
+      <div className="bg-surface-800 rounded-2xl border border-surface-600 p-6 space-y-4">
         <div>
           <label className="block text-xs font-medium text-gray-300 mb-1">Nombre</label>
           <input
@@ -165,13 +168,36 @@ export default function ProductEditPage() {
           </div>
           <div>
             <label className="block text-xs font-medium text-gray-300 mb-1">Unidad</label>
-            <input
-              defaultValue={product.weight_unit || "kg"}
+            <select
+              defaultValue={product.weight_unit === "g" ? "g" : "kg"}
               onChange={(e) => handleChange("weight_unit", e.target.value)}
               className={inputClass}
-            />
+            >
+              <option value="kg">kg</option>
+              <option value="g">g</option>
+            </select>
           </div>
         </div>
+
+        <fieldset>
+          <legend className="block text-xs font-medium text-gray-300 mb-1">Medidas del paquete (cm)</legend>
+          <div className="grid grid-cols-3 gap-4">
+            {([["length_cm", "Largo"], ["width_cm", "Ancho"], ["height_cm", "Alto"]] as const).map(([key, label]) => (
+              <input
+                key={key}
+                type="number"
+                min={0}
+                step="any"
+                aria-label={`${label} (cm)`}
+                placeholder={label}
+                defaultValue={product[key] ?? ""}
+                onChange={(e) => handleChange(key, e.target.value ? parseFloat(e.target.value) : null)}
+                className={inputClass}
+              />
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-gray-500">Las empresas de envío cobran por peso o volumen. Sin medidas se usa una caja estándar de 30×20×15.</p>
+        </fieldset>
 
         <div>
           <label className="block text-xs font-medium text-gray-300 mb-1">Tienda</label>
@@ -186,7 +212,7 @@ export default function ProductEditPage() {
           <button
             onClick={() => updateMutation.mutate()}
             disabled={updateMutation.isPending}
-            className="flex items-center gap-2 px-5 py-2.5 bg-primary-600 hover:bg-primary-500 disabled:opacity-50 text-black rounded-lg text-sm font-medium transition"
+            className="flex items-center gap-2 px-5 py-2.5 bg-primary-600 hover:bg-primary-500 disabled:opacity-50 text-on-primary rounded-lg text-sm font-medium transition"
           >
             <Save className="w-4 h-4" />
             Guardar cambios

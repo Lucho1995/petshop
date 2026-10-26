@@ -37,7 +37,10 @@ export interface CheckoutResponse {
   surcharge_amount: string;
   total: string;
   coupon_code: string | null;
+  applied_promotions?: import("@/types").AppliedPromotion[];
+  coupon_error?: string | null;
   notes: string | null;
+  shipping_selections?: import("@/types").ShippingSelection[];
   shipping_method: ShippingMethodResponse | null;
   payment_method: PaymentMethodResponse | null;
 }
@@ -59,6 +62,7 @@ export const checkoutApi = {
   update: (data: {
     shipping_address_id?: string;
     shipping_method_id?: string;
+    shipping_selections?: { quote_token: string; branch_token?: string | null }[];
     payment_method_id?: string;
     coupon_code?: string | null;
     notes?: string | null;

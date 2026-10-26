@@ -1,9 +1,25 @@
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { Search, Pencil, Ban, CheckCircle, UserX, UserCheck } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
+import { Pencil, UserCheck, UserX } from "lucide-react";
 import { adminApi } from "@/api/admin";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import {
+  ActiveBadge,
+  Badge,
+  PageHeader,
+  Pagination,
+  SearchInput,
+  TableEmpty,
+  TableSkeleton,
+  Toolbar,
+  type Tone,
+} from "@/components/admin/ui";
+import { field, iconButton, table } from "@/components/admin/styles";
+import { formatOrderDate } from "@/utils/orders";
+import { useDebounced } from "@/utils/useDebounced";
+import { cn } from "@/utils/cn";
 
 interface AdminUser {
   id: string;
@@ -17,153 +33,150 @@ interface AdminUser {
   created_at: string;
 }
 
+const ROLES: Record<string, { label: string; tone: Tone }> = {
+  admin: { label: "Administrador", tone: "danger" },
+  seller: { label: "Vendedor", tone: "info" },
+  vet: { label: "Veterinario/a", tone: "brand" },
+  customer: { label: "Cliente", tone: "neutral" },
+};
+
 export default function UsersPage() {
+  const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const queryClient = useQueryClient();
+  const [status, setStatus] = useState("");
+  const [toggling, setToggling] = useState<AdminUser | null>(null);
+  const debounced = useDebounced(search);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["admin", "users", page],
-    queryFn: () => adminApi.listUsers({ page, per_page: 20 }).then((r) => r.data),
+  const params = { page, per_page: 20, search: debounced || undefined, status: status || undefined };
+  const { data, isLoading, isFetching, isError } = useQuery({
+    queryKey: ["admin", "users", params],
+    queryFn: () => adminApi.listUsers(params).then((r) => r.data),
+    placeholderData: (prev) => prev,
   });
 
   const toggleMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Record<string, unknown> }) =>
-      adminApi.updateUser(id, data),
-    onSuccess: () => {
+    mutationFn: (user: AdminUser) => adminApi.updateUser(user.id, { is_active: !user.is_active }),
+    onSuccess: (_res, user) => {
       queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
-      toast.success("Usuario actualizado");
+      toast.success(user.is_active ? "Usuario deshabilitado" : "Usuario habilitado");
+      setToggling(null);
     },
+    onError: () => toast.error("No se pudo actualizar el usuario"),
   });
 
-  const filteredItems = data?.items?.filter((u: AdminUser) =>
-    !search || u.email.includes(search) || `${u.first_name} ${u.last_name}`.toLowerCase().includes(search.toLowerCase())
-  );
+  const items: AdminUser[] = data?.items ?? [];
 
   return (
-    <div className="p-8">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-white">Usuarios</h1>
-        <div className="relative">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
-            type="text"
-            placeholder="Buscar..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 pr-4 py-2 border border-surface-500 bg-surface-800 text-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 placeholder:text-gray-500"
-          />
-        </div>
-      </div>
+    <>
+      <PageHeader title="Usuarios" description="Clientes, vendedores y administradores registrados." />
 
-      <div className="bg-surface-800 rounded-xl border border-surface-600 overflow-x-auto">
-        <table className="w-full">
-          <thead className="bg-surface-700 border-b border-surface-600">
+      <Toolbar>
+        <SearchInput
+          value={search}
+          onChange={(v) => {
+            setSearch(v);
+            setPage(1);
+          }}
+          placeholder="Nombre o email"
+          label="Buscar usuarios"
+        />
+        <div className="w-44">
+          <label htmlFor="user-status" className="sr-only">Filtrar</label>
+          <select
+            id="user-status"
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setPage(1);
+            }}
+            className={field}
+          >
+            <option value="">Todos</option>
+            <option value="active">Activos</option>
+            <option value="inactive">Inactivos</option>
+            <option value="customer">Clientes</option>
+            <option value="seller">Vendedores</option>
+            <option value="vet">Veterinarios</option>
+            <option value="admin">Administradores</option>
+          </select>
+        </div>
+      </Toolbar>
+
+      <div className={table.wrapper}>
+        <table className={table.table}>
+          <thead className={table.thead}>
             <tr>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Usuario</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Email</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Rol</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Estado</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Fecha</th>
-              <th className="px-6 py-3"></th>
+              <th scope="col" className={table.th}>Usuario</th>
+              <th scope="col" className={table.th}>Rol</th>
+              <th scope="col" className={table.th}>Estado</th>
+              <th scope="col" className={table.th}>Alta</th>
+              <th scope="col" className={table.th}><span className="sr-only">Acciones</span></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-surface-600">
-            {isLoading ? (
-              Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i} className="animate-pulse">
-                  <td className="px-6 py-4"><div className="h-4 bg-surface-600 rounded w-32" /></td>
-                  <td className="px-6 py-4"><div className="h-4 bg-surface-600 rounded w-40" /></td>
-                  <td className="px-6 py-4"><div className="h-4 bg-surface-600 rounded w-16" /></td>
-                  <td className="px-6 py-4"><div className="h-4 bg-surface-600 rounded w-16" /></td>
-                  <td className="px-6 py-4"><div className="h-4 bg-surface-600 rounded w-20" /></td>
-                  <td className="px-6 py-4"></td>
-                </tr>
-              ))
-            ) : (
-              filteredItems?.map((user: AdminUser) => (
-                <tr key={user.id} className="hover:bg-surface-700">
-                  <td className="px-6 py-4 text-sm font-medium text-white">
-                    {user.first_name} {user.last_name}
+          <tbody className={cn(table.tbody, isFetching && !isLoading && "opacity-60")}>
+            {isLoading && <TableSkeleton cols={5} />}
+            {isError && <TableEmpty cols={5}>No se pudieron cargar los usuarios.</TableEmpty>}
+            {data && items.length === 0 && (
+              <TableEmpty cols={5}>{debounced || status ? "Ningún usuario coincide con el filtro." : "Todavía no hay usuarios."}</TableEmpty>
+            )}
+            {items.map((user) => {
+              const role = ROLES[user.role ?? "customer"] ?? ROLES.customer!;
+              const initials = `${user.first_name[0] ?? ""}${user.last_name[0] ?? ""}`.toUpperCase();
+              return (
+                <tr key={user.id} className={table.tr}>
+                  <td className={table.td}>
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-700 text-xs font-bold text-gray-300">
+                        {initials}
+                      </span>
+                      <div className="min-w-0">
+                        <Link to={`/admin/users/${user.id}`} className="font-medium text-white hover:text-primary-600">
+                          {user.first_name} {user.last_name}
+                        </Link>
+                        <p className="truncate text-xs text-gray-400">{user.email}</p>
+                      </div>
+                    </div>
                   </td>
-                  <td className="px-6 py-4 text-sm text-gray-400">{user.email}</td>
-                  <td className="px-6 py-4">
-                    <span className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${
-                      user.role === "admin"
-                        ? "bg-red-100 text-red-700"
-                        : user.role === "seller"
-                        ? "bg-blue-100 text-blue-700"
-                        : "bg-gray-100 text-gray-700"
-                    }`}>
-                      {user.role || "customer"}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4">
-                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium ${
-                      user.is_active ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
-                    }`}>
-                      {user.is_active ? <CheckCircle className="w-3 h-3" /> : <Ban className="w-3 h-3" />}
-                      {user.is_active ? "Activo" : "Inactivo"}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-sm text-gray-500">
-                    {new Date(user.created_at).toLocaleDateString("es-AR")}
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="flex items-center justify-end gap-1">
-                      <button
-                        onClick={() =>
-                          toggleMutation.mutate({
-                            id: user.id,
-                            data: { is_active: !user.is_active },
-                          })
-                        }
-                        className={`p-1.5 rounded-lg transition ${
-                          user.is_active
-                            ? "text-gray-500 hover:text-red-500 hover:bg-red-500/10"
-                            : "text-gray-500 hover:text-green-500 hover:bg-green-500/10"
-                        }`}
-                        title={user.is_active ? "Deshabilitar cliente" : "Habilitar cliente"}
-                      >
-                        {user.is_active ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
-                      </button>
-                      <Link
-                        to={`/admin/users/${user.id}`}
-                        className="p-1.5 rounded-lg text-gray-500 hover:text-primary-600 hover:bg-primary-600/10 transition"
-                        title="Editar cliente"
-                      >
-                        <Pencil className="w-4 h-4" />
+                  <td className={table.td}><Badge tone={role.tone}>{role.label}</Badge></td>
+                  <td className={table.td}><ActiveBadge active={user.is_active} /></td>
+                  <td className={cn(table.td, "whitespace-nowrap tabular-nums")}>{formatOrderDate(user.created_at)}</td>
+                  <td className={table.td}>
+                    <div className="flex justify-end gap-1">
+                      <Link to={`/admin/users/${user.id}`} aria-label={`Editar ${user.first_name} ${user.last_name}`} title="Editar" className={cn(iconButton, "hover:text-primary-600")}>
+                        <Pencil className="h-4 w-4" />
                       </Link>
+                      <button
+                        onClick={() => (user.is_active ? setToggling(user) : toggleMutation.mutate(user))}
+                        aria-label={user.is_active ? `Deshabilitar ${user.email}` : `Habilitar ${user.email}`}
+                        title={user.is_active ? "Deshabilitar" : "Habilitar"}
+                        className={cn(iconButton, user.is_active ? "hover:text-red-500" : "hover:text-green-500")}
+                      >
+                        {user.is_active ? <UserX className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />}
+                      </button>
                     </div>
                   </td>
                 </tr>
-              ))
-            )}
+              );
+            })}
           </tbody>
         </table>
       </div>
 
-      {data?.pagination && data.pagination.pages > 1 && (
-        <div className="flex justify-center gap-2 mt-6">
-          <button
-            disabled={!data.pagination.has_prev}
-            onClick={() => setPage(page - 1)}
-            className="px-4 py-2 border border-surface-500 text-gray-300 rounded-lg text-sm disabled:opacity-50"
-          >
-            Anterior
-          </button>
-          <span className="px-4 py-2 text-sm text-gray-400">
-            {data.pagination.page} / {data.pagination.pages}
-          </span>
-          <button
-            disabled={!data.pagination.has_next}
-            onClick={() => setPage(page + 1)}
-            className="px-4 py-2 border border-surface-500 text-gray-300 rounded-lg text-sm disabled:opacity-50"
-          >
-            Siguiente
-          </button>
-        </div>
+      <Pagination pagination={data?.pagination} onPage={setPage} />
+
+      {toggling && (
+        <ConfirmDialog
+          title={`Deshabilitar a ${toggling.first_name} ${toggling.last_name}`}
+          confirmLabel="Deshabilitar"
+          danger
+          isLoading={toggleMutation.isPending}
+          onClose={() => setToggling(null)}
+          onConfirm={() => toggleMutation.mutate(toggling)}
+        >
+          No va a poder iniciar sesión ni comprar hasta que lo vuelvas a habilitar. Sus pedidos y datos se conservan.
+        </ConfirmDialog>
       )}
-    </div>
+    </>
   );
 }

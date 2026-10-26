@@ -34,6 +34,9 @@ export const adminApi = {
   getStore: (id: string) => api.get(`/admin/stores/${id}`),
   updateStore: (id: string, data: Record<string, unknown>) => api.put(`/admin/stores/${id}`, data),
   toggleStore: (id: string) => api.post(`/admin/stores/${id}/toggle`),
+  getStoreShipping: (id: string) => api.get<import("@/types").StoreShippingConfig>(`/admin/stores/${id}/shipping`),
+  setStoreShipping: (id: string, methods: { shipping_method_id: string; account_id: string | null }[]) =>
+    api.put<import("@/types").StoreShippingConfig>(`/admin/stores/${id}/shipping`, { methods }),
 
   // Sellers
   listSellers: (params?: Record<string, unknown>) => api.get("/admin/sellers", { params }),

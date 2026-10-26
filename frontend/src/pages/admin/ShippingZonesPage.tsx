@@ -100,12 +100,12 @@ export default function ShippingZonesPage() {
   const selectedMethod = methods?.items?.find((m: ShippingMethodItem) => m.id === selectedMethodId);
 
   return (
-    <div className="p-8">
-      <h1 className="text-2xl font-bold text-white mb-6">Zonas de envío</h1>
+    <div>
+      <div className="mb-6"><h1 className="text-2xl font-semibold tracking-tight text-white">Zonas de envío</h1><p className="mt-1 text-sm text-gray-400">Provincias y códigos postales con recargo para cada método de envío.</p></div>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         {/* Method list */}
-        <div className="bg-surface-800 rounded-xl border border-surface-600 p-4">
+        <div className="bg-surface-800 rounded-2xl border border-surface-600 p-4">
           <h2 className="font-semibold text-white mb-3">Métodos de envío</h2>
           {isLoading ? (
             <p className="text-sm text-gray-400">Cargando...</p>
@@ -134,14 +134,14 @@ export default function ShippingZonesPage() {
         {/* Zones editor */}
         <div className="lg:col-span-3">
           {!selectedMethodId ? (
-            <div className="bg-surface-800 rounded-xl border border-surface-600 p-8 text-center">
+            <div className="bg-surface-800 rounded-2xl border border-surface-600 p-8 text-center">
               <MapPin className="w-12 h-12 text-gray-600 mx-auto" />
               <p className="text-gray-500 mt-3">
                 Seleccioná un método de envío para configurar sus zonas
               </p>
             </div>
           ) : zonesLoading ? (
-            <div className="bg-surface-800 rounded-xl border border-surface-600 p-8 text-center text-gray-400">
+            <div className="bg-surface-800 rounded-2xl border border-surface-600 p-8 text-center text-gray-400">
               Cargando zonas...
             </div>
           ) : (
@@ -163,14 +163,14 @@ export default function ShippingZonesPage() {
               </div>
 
               {zones.length === 0 ? (
-                <div className="bg-surface-800 rounded-xl border border-surface-600 p-8 text-center">
+                <div className="bg-surface-800 rounded-2xl border border-surface-600 p-8 text-center">
                   <p className="text-gray-500">
                     No hay zonas configuradas. Agregá una zona para definir cobertura y costos.
                   </p>
                 </div>
               ) : (
                 zones.map((zone, i) => (
-                  <div key={i} className="bg-surface-800 rounded-xl border border-surface-600 p-5">
+                  <div key={i} className="bg-surface-800 rounded-2xl border border-surface-600 p-5">
                     <div className="flex items-start justify-between mb-3">
                       <div className="flex-1 grid grid-cols-2 gap-3">
                         <div>
@@ -180,7 +180,7 @@ export default function ShippingZonesPage() {
                           <input
                             value={zone.name}
                             onChange={(e) => updateZone(i, "name", e.target.value)}
-                            className="w-full border border-surface-500 bg-surface-700 text-gray-200 rounded-lg px-3 py-2 text-sm"
+                            className="w-full rounded-xl border border-surface-600 bg-surface-800 px-3 py-2 text-sm text-gray-200 placeholder:text-gray-500 transition focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500"
                             placeholder="Ej: AMBA, Interior, Patagonia"
                           />
                         </div>
@@ -193,7 +193,7 @@ export default function ShippingZonesPage() {
                             step="0.01"
                             value={zone.extra_cost}
                             onChange={(e) => updateZone(i, "extra_cost", Number(e.target.value))}
-                            className="w-full border border-surface-500 bg-surface-700 text-gray-200 rounded-lg px-3 py-2 text-sm"
+                            className="w-full rounded-xl border border-surface-600 bg-surface-800 px-3 py-2 text-sm text-gray-200 placeholder:text-gray-500 transition focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500"
                           />
                         </div>
                       </div>
@@ -218,7 +218,7 @@ export default function ShippingZonesPage() {
                             e.target.value.split(",").map((s) => s.trim()).filter(Boolean)
                           )
                         }
-                        className="w-full border border-surface-500 bg-surface-700 text-gray-200 rounded-lg px-3 py-2 text-sm"
+                        className="w-full rounded-xl border border-surface-600 bg-surface-800 px-3 py-2 text-sm text-gray-200 placeholder:text-gray-500 transition focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500"
                         placeholder="1000, 1100, 1200"
                       />
                     </div>

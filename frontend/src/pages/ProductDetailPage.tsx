@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ShoppingCart, Star, Minus, Plus, Truck } from "lucide-react";
+import { ShoppingCart, Star, Minus, Plus } from "lucide-react";
+import ShippingCalculator from "@/components/shipping/ShippingCalculator";
 import toast from "react-hot-toast";
 import { productsApi } from "@/api/products";
 import { cartApi } from "@/api/cart";
@@ -98,9 +99,10 @@ export default function ProductDetailPage() {
           <h1 className="text-2xl sm:text-3xl font-bold text-white mt-1">{product.name}</h1>
 
           <div className="flex items-center gap-2 mt-2">
-            <div className="flex items-center text-accent-400">
+            {/* Empty stars: filled ones would suggest a 5-star rating that doesn't exist */}
+            <div className="flex items-center text-gray-400" aria-hidden="true">
               {Array.from({ length: 5 }).map((_, i) => (
-                <Star key={i} className="w-4 h-4 fill-current" />
+                <Star key={i} className="w-4 h-4" />
               ))}
             </div>
             <span className="text-sm text-gray-500">Sin reseñas aún</span>
@@ -164,14 +166,8 @@ export default function ProductDetailPage() {
             </Button>
           </div>
 
-          {/* Shipping info */}
-          <div className="mt-6 p-4 bg-surface-800 rounded-lg border border-surface-600 flex items-start gap-3">
-            <Truck className="w-5 h-5 text-primary-600 shrink-0 mt-0.5" />
-            <div>
-              <p className="text-sm font-medium text-gray-200">Envío a todo el país</p>
-              <p className="text-sm text-gray-500">Calculá el costo de envío ingresando tu código postal</p>
-            </div>
-          </div>
+          {/* Shipping calculator */}
+          <ShippingCalculator variantId={selectedVariant || product?.variants[0]?.id} quantity={quantity} />
         </div>
       </div>
     </div>

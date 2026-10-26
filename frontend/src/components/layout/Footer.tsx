@@ -1,54 +1,78 @@
 import { Link } from "react-router-dom";
-import { PawPrint } from "lucide-react";
+import { PawPrint, ShieldCheck, Truck } from "lucide-react";
 
-const linkClass = "hover:text-primary-600 transition";
+const linkClass = "text-gray-400 hover:text-primary-600 transition";
+
+const COLUMNS = [
+  {
+    title: "Tienda",
+    links: [
+      { to: "/products", label: "Todos los productos" },
+      { to: "/products?pet_type=dog", label: "Perros" },
+      { to: "/products?pet_type=cat", label: "Gatos" },
+      { to: "/products?pet_type=bird", label: "Aves" },
+      { to: "/products?pet_type=fish", label: "Peces" },
+    ],
+  },
+  {
+    title: "Veterinaria",
+    links: [
+      { to: "/turnos", label: "Reservar turno" },
+      { to: "/mis-turnos", label: "Mis turnos" },
+    ],
+  },
+  {
+    title: "Mi cuenta",
+    links: [
+      { to: "/profile", label: "Mi perfil" },
+      { to: "/orders", label: "Mis pedidos" },
+      { to: "/cart", label: "Mi carrito" },
+    ],
+  },
+];
 
 export default function Footer() {
   return (
-    <footer className="print:hidden bg-surface-900 text-gray-400 mt-auto border-t border-surface-600">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8">
-          <div>
-            <Link to="/home" className="inline-flex items-center gap-2 text-primary-600 font-bold text-lg mb-4">
-              <PawPrint className="w-6 h-6" />
-              <span>PetShop</span>
+    <footer className="print:hidden mt-auto border-t border-surface-600 bg-surface-900">
+      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="lg:col-span-2">
+            <Link to="/home" className="inline-flex items-center gap-2.5">
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary-600 text-on-primary">
+                <PawPrint className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <span className="font-display text-2xl font-semibold text-white">PetShop</span>
             </Link>
-            <p className="text-sm">
-              El marketplace de mascotas más grande de Argentina. Todo lo que tu
-              mascota necesita en un solo lugar.
+            <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-gray-400">
+              El marketplace de mascotas de Argentina: alimento, accesorios y turnos veterinarios en un solo lugar.
             </p>
-          </div>
-
-          <div>
-            <h4 className="text-primary-600 font-semibold mb-3">Categorías</h4>
-            <ul className="space-y-2 text-sm">
-              <li><Link to="/products?pet_type=dog" className={linkClass}>Perros</Link></li>
-              <li><Link to="/products?pet_type=cat" className={linkClass}>Gatos</Link></li>
-              <li><Link to="/products?pet_type=bird" className={linkClass}>Aves</Link></li>
-              <li><Link to="/products?pet_type=fish" className={linkClass}>Peces</Link></li>
+            <ul className="mt-6 space-y-2 text-sm text-gray-300">
+              <li className="flex items-center gap-2">
+                <Truck className="h-4 w-4 text-primary-600" aria-hidden="true" /> Envíos a todo el país
+              </li>
+              <li className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-primary-600" aria-hidden="true" /> Pagos protegidos con Mercado Pago y Stripe
+              </li>
             </ul>
           </div>
 
-          <div>
-            <h4 className="text-primary-600 font-semibold mb-3">Cuenta</h4>
-            <ul className="space-y-2 text-sm">
-              <li><Link to="/profile" className={linkClass}>Mi perfil</Link></li>
-              <li><Link to="/orders" className={linkClass}>Mis pedidos</Link></li>
-              <li><Link to="/cart" className={linkClass}>Mi carrito</Link></li>
-            </ul>
-          </div>
-
-          <div>
-            <h4 className="text-primary-600 font-semibold mb-3">Veterinaria</h4>
-            <ul className="space-y-2 text-sm">
-              <li><Link to="/turnos" className={linkClass}>Reservar turno</Link></li>
-              <li><Link to="/mis-turnos" className={linkClass}>Mis turnos</Link></li>
-            </ul>
-          </div>
+          {COLUMNS.map((col) => (
+            <nav key={col.title} aria-label={col.title}>
+              <h2 className="font-sans text-sm font-bold uppercase tracking-wide text-white">{col.title}</h2>
+              <ul className="mt-4 space-y-3 text-[15px]">
+                {col.links.map((l) => (
+                  <li key={l.to}>
+                    <Link to={l.to} className={linkClass}>{l.label}</Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
         </div>
 
-        <div className="border-t border-surface-600 mt-8 pt-8 text-sm text-center">
+        <div className="mt-12 flex flex-col gap-2 border-t border-surface-600 pt-6 text-sm text-gray-400 sm:flex-row sm:items-center sm:justify-between">
           <p>&copy; {new Date().getFullYear()} PetShop Marketplace. Todos los derechos reservados.</p>
+          <p>Hecho con cariño para las mascotas.</p>
         </div>
       </div>
     </footer>

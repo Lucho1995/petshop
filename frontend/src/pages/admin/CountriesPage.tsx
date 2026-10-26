@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Search, Plus, Pencil, Trash2, X, Save, ChevronDown, ChevronRight, MapPin } from "lucide-react";
+import { Search, Plus, Pencil, Trash2, X, Save, ChevronDown, ChevronRight, MapPin, Globe } from "lucide-react";
+import { EmptyState } from "@/components/admin/ui";
 import toast from "react-hot-toast";
 import { adminApi } from "@/api/admin";
 
@@ -24,7 +25,7 @@ const emptyCountry = { name: "", code: "", phone_code: "" };
 const emptyProvince = { name: "", code: "" };
 
 const inputClass =
-  "w-full px-3 py-2 border border-surface-500 bg-surface-700 text-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500";
+  "w-full px-3 py-2 border border-surface-600 bg-surface-800 text-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500";
 
 export default function CountriesPage() {
   const queryClient = useQueryClient();
@@ -141,9 +142,9 @@ export default function CountriesPage() {
   };
 
   return (
-    <div className="p-8">
+    <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-white">Países</h1>
+        <div><h1 className="text-2xl font-semibold tracking-tight text-white">Países</h1><p className="mt-1 text-sm text-gray-400">Países y provincias disponibles para las direcciones de envío.</p></div>
         <div className="flex items-center gap-3">
           <div className="relative">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -152,7 +153,7 @@ export default function CountriesPage() {
               placeholder="Buscar país..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 pr-4 py-2 border border-surface-500 bg-surface-800 text-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 placeholder:text-gray-500"
+              className="pl-9 pr-4 py-2 border border-surface-600 bg-surface-800 text-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 placeholder:text-gray-500"
             />
           </div>
           <button
@@ -160,7 +161,7 @@ export default function CountriesPage() {
               resetCountryForm();
               setShowCountryForm(true);
             }}
-            className="flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-500 text-black rounded-lg text-sm font-medium transition"
+            className="flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-500 text-on-primary rounded-lg text-sm font-medium transition"
           >
             <Plus className="w-4 h-4" />
             Agregar país
@@ -219,7 +220,7 @@ export default function CountriesPage() {
             <button
               type="submit"
               disabled={countrySaveMutation.isPending}
-              className="flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-500 disabled:opacity-50 text-black rounded-lg text-sm font-medium transition"
+              className="flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-500 disabled:opacity-50 text-on-primary rounded-lg text-sm font-medium transition"
             >
               <Save className="w-4 h-4" />
               Guardar
@@ -232,7 +233,7 @@ export default function CountriesPage() {
       <div className="space-y-3">
         {countriesLoading ? (
           Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="bg-surface-800 rounded-xl border border-surface-600 p-4 animate-pulse">
+            <div key={i} className="bg-surface-800 rounded-2xl border border-surface-600 p-4 animate-pulse">
               <div className="h-4 bg-surface-600 rounded w-40" />
             </div>
           ))
@@ -243,7 +244,7 @@ export default function CountriesPage() {
               (p) => p.country_id === country.id
             ) || [];
             return (
-              <div key={country.id} className="bg-surface-800 rounded-xl border border-surface-600 overflow-hidden">
+              <div key={country.id} className="bg-surface-800 rounded-2xl border border-surface-600 overflow-hidden">
                 <div className="flex items-center justify-between px-6 py-4 hover:bg-surface-700 transition">
                   <div className="flex items-center gap-3">
                     <button
@@ -263,14 +264,14 @@ export default function CountriesPage() {
                   <div className="flex items-center gap-1">
                     <button
                       onClick={() => startEditCountry(country)}
-                      className="p-1.5 rounded-lg text-gray-500 hover:text-primary-600 hover:bg-primary-600/10 transition"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 transition hover:bg-surface-700 hover:text-primary-600"
                       title="Editar país"
                     >
                       <Pencil className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => countryDeleteMutation.mutate(country.id)}
-                      className="p-1.5 rounded-lg text-gray-500 hover:text-red-500 hover:bg-red-500/10 transition"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 transition hover:bg-surface-700 hover:text-red-500"
                       title="Eliminar país"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -291,7 +292,7 @@ export default function CountriesPage() {
                           resetProvinceForm();
                           setShowProvinceForm(true);
                         }}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-primary-600 hover:bg-primary-500 text-black rounded-lg text-xs font-medium transition"
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-primary-600 hover:bg-primary-500 text-on-primary rounded-lg text-xs font-medium transition"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         Agregar provincia
@@ -339,7 +340,7 @@ export default function CountriesPage() {
                           <button
                             type="submit"
                             disabled={provinceSaveMutation.isPending}
-                            className="flex items-center gap-2 px-3 py-1.5 bg-primary-600 hover:bg-primary-500 disabled:opacity-50 text-black rounded-lg text-xs font-medium transition"
+                            className="flex items-center gap-2 px-3 py-1.5 bg-primary-600 hover:bg-primary-500 disabled:opacity-50 text-on-primary rounded-lg text-xs font-medium transition"
                           >
                             <Save className="w-3.5 h-3.5" />
                             Guardar
@@ -376,14 +377,14 @@ export default function CountriesPage() {
                                 <div className="flex items-center justify-end gap-1">
                                   <button
                                     onClick={() => startEditProvince(province)}
-                                    className="p-1 rounded text-gray-500 hover:text-primary-600 hover:bg-primary-600/10 transition"
+                                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 transition hover:bg-surface-700 hover:text-primary-600"
                                     title="Editar provincia"
                                   >
                                     <Pencil className="w-3.5 h-3.5" />
                                   </button>
                                   <button
                                     onClick={() => provinceDeleteMutation.mutate(province.id)}
-                                    className="p-1 rounded text-gray-500 hover:text-red-500 hover:bg-red-500/10 transition"
+                                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 transition hover:bg-surface-700 hover:text-red-500"
                                     title="Eliminar provincia"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
@@ -403,7 +404,22 @@ export default function CountriesPage() {
           })
         )}
         {!countriesLoading && (!filteredCountries || filteredCountries.length === 0) && (
-          <div className="text-center text-gray-500 text-sm py-8">No se encontraron países.</div>
+          <EmptyState
+            icon={Globe}
+            title="No hay países cargados"
+            description="Agregá los países donde vendés para que los clientes puedan elegirlos al cargar su dirección."
+            action={
+              <button
+                onClick={() => {
+                  resetCountryForm();
+                  setShowCountryForm(true);
+                }}
+                className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-700"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" /> Agregar país
+              </button>
+            }
+          />
         )}
       </div>
     </div>

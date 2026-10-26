@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Mail, Phone, X } from "lucide-react";
@@ -21,10 +22,11 @@ const filterClass =
 
 export default function AdminAppointmentsPage() {
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
   const [filters, setFilters] = useState({
     date_from: clinicToday(),
     date_to: "",
-    vet_id: "",
+    vet_id: searchParams.get("vet_id") ?? "",
     status: "",
     search: "",
   });
@@ -83,8 +85,8 @@ export default function AdminAppointmentsPage() {
   const hasStarted = (a: Appointment) => new Date(a.start_at) <= new Date();
 
   return (
-    <div className="p-4 sm:p-8">
-      <h1 className="text-2xl font-bold text-white mb-6">Turnos</h1>
+    <div>
+      <div className="mb-6"><h1 className="text-2xl font-semibold tracking-tight text-white">Turnos</h1><p className="mt-1 text-sm text-gray-400">Agenda de la veterinaria. Abrí un turno para ver el contacto, cerrarlo o cancelarlo.</p></div>
 
       {/* Filters */}
       <div className="flex flex-wrap gap-3 mb-6">
@@ -119,15 +121,15 @@ export default function AdminAppointmentsPage() {
         </div>
       </div>
 
-      <div className="bg-surface-800 rounded-xl border border-surface-600 overflow-x-auto">
+      <div className="bg-surface-800 rounded-2xl border border-surface-600 overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="bg-surface-700 border-b border-surface-600">
+          <thead className="bg-surface-900 border-b border-surface-600">
             <tr>
-              <th className="text-left px-4 py-3 font-medium text-gray-400">Fecha y hora</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-400">Profesional</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-400">Mascota</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-400">Responsable</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-400">Estado</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-400 whitespace-nowrap">Fecha y hora</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-400 whitespace-nowrap">Profesional</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-400 whitespace-nowrap">Mascota</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-400 whitespace-nowrap">Responsable</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-400 whitespace-nowrap">Estado</th>
               <th className="px-4 py-3" />
             </tr>
           </thead>
@@ -170,8 +172,8 @@ export default function AdminAppointmentsPage() {
 
       {/* Detail */}
       {selected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4" role="dialog" aria-modal="true" aria-labelledby="appt-title">
-          <div className="bg-surface-800 border border-surface-600 rounded-xl shadow-xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="appt-title">
+          <div className="bg-surface-800 border border-surface-600 rounded-2xl shadow-xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-3 mb-4">
               <div>
                 <h2 id="appt-title" className="text-lg font-semibold text-white">Turno {selected.code}</h2>

@@ -7,6 +7,8 @@ from app.appointments.models import Appointment
 from app.appointments.schemas import (
     veterinarian_schema,
     veterinarians_schema,
+    admin_veterinarian_schema,
+    admin_veterinarians_schema,
     schedule_blocks_schema,
     time_off_schema,
     time_offs_schema,
@@ -18,6 +20,7 @@ from app.appointments.schemas import (
     reschedule_schema,
     cancel_schema,
     admin_update_appointment_schema,
+    vet_access_schema,
 )
 from app.appointments.services import (
     AppointmentService,
@@ -62,6 +65,7 @@ def get_veterinarian(vet_id):
 
 @appointments_bp.route("/veterinarians/<vet_id>/availability", methods=["GET"])
 @limiter.limit("60/minute")
+@jwt_required()  # booking is for logged-in users only, from the first step
 def get_availability(vet_id):
     date_from = _date_arg("from", required=True)
     date_to = _date_arg("to", required=True)
@@ -154,27 +158,34 @@ def admin_cancel_appointment(appointment_id):
 @appointments_bp.route("/admin/veterinarians", methods=["GET"])
 @admin_required
 def admin_list_veterinarians():
-    return jsonify(veterinarians_schema.dump(VeterinarianService.list_all())), 200
+    return jsonify(admin_veterinarians_schema.dump(VeterinarianService.list_all())), 200
 
 
 @appointments_bp.route("/admin/veterinarians", methods=["POST"])
 @admin_required
 def admin_create_veterinarian():
     data = veterinarian_schema.load(_json_body())
-    return jsonify(veterinarian_schema.dump(VeterinarianService.create(data))), 201
+    return jsonify(admin_veterinarian_schema.dump(VeterinarianService.create(data))), 201
 
 
 @appointments_bp.route("/admin/veterinarians/<vet_id>", methods=["GET"])
 @admin_required
 def admin_get_veterinarian(vet_id):
-    return jsonify(veterinarian_schema.dump(VeterinarianService.get(vet_id))), 200
+    return jsonify(admin_veterinarian_schema.dump(VeterinarianService.get(vet_id))), 200
 
 
 @appointments_bp.route("/admin/veterinarians/<vet_id>", methods=["PUT"])
 @admin_required
 def admin_update_veterinarian(vet_id):
     data = veterinarian_schema.load(_json_body(), partial=True)
-    return jsonify(veterinarian_schema.dump(VeterinarianService.update(vet_id, data))), 200
+    return jsonify(admin_veterinarian_schema.dump(VeterinarianService.update(vet_id, data))), 200
+
+
+@appointments_bp.route("/admin/veterinarians/<vet_id>", methods=["DELETE"])
+@admin_required
+def admin_delete_veterinarian(vet_id):
+    VeterinarianService.delete(vet_id)
+    return jsonify({"message": "Veterinarian deleted"}), 200
 
 
 @appointments_bp.route("/admin/veterinarians/<vet_id>/active", methods=["PUT"])
@@ -183,7 +194,21 @@ def admin_set_veterinarian_active(vet_id):
     active = _json_body().get("is_active")
     if not isinstance(active, bool):
         raise AppError("'is_active' must be true or false")
-    return jsonify(veterinarian_schema.dump(VeterinarianService.set_active(vet_id, active))), 200
+    return jsonify(admin_veterinarian_schema.dump(VeterinarianService.set_active(vet_id, active))), 200
+
+
+@appointments_bp.route("/admin/veterinarians/<vet_id>/access", methods=["PUT"])
+@admin_required
+def admin_grant_vet_access(vet_id):
+    data = vet_access_schema.load(_json_body())
+    vet = VeterinarianService.grant_access(vet_id, data["email"], data.get("password"))
+    return jsonify(admin_veterinarian_schema.dump(vet)), 200
+
+
+@appointments_bp.route("/admin/veterinarians/<vet_id>/access", methods=["DELETE"])
+@admin_required
+def admin_revoke_vet_access(vet_id):
+    return jsonify(admin_veterinarian_schema.dump(VeterinarianService.revoke_access(vet_id))), 200
 
 
 @appointments_bp.route("/admin/veterinarians/<vet_id>/schedule", methods=["PUT"])
@@ -191,7 +216,7 @@ def admin_set_veterinarian_active(vet_id):
 def admin_replace_schedule(vet_id):
     blocks = schedule_blocks_schema.load(request.get_json(silent=True) or [])
     vet = VeterinarianService.replace_schedule(vet_id, blocks)
-    return jsonify(veterinarian_schema.dump(vet)), 200
+    return jsonify(admin_veterinarian_schema.dump(vet)), 200
 
 
 @appointments_bp.route("/admin/veterinarians/<vet_id>/time-off", methods=["GET"])

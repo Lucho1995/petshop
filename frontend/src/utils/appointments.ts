@@ -119,6 +119,7 @@ export function appointmentErrorMessage(err: unknown): string {
   if (msg.includes("no longer available")) return "Ese horario se acaba de ocupar. Elegí otro, por favor.";
   if (msg.includes("at most")) return "Alcanzaste el máximo de turnos activos. Cancelá alguno para reservar otro.";
   if (msg.includes("in advance")) return "Ya no se puede modificar este turno: el plazo para cancelar o reprogramar venció.";
+  if (msg.includes("on record")) return "Tiene turnos registrados, así que no se puede eliminar. Desactivalo para que deje de recibir reservas.";
   if (msg.includes("upcoming appointment")) return "El profesional tiene turnos futuros. Cancelalos antes de desactivarlo.";
   if (msg.includes("fall in that period")) return "Hay turnos confirmados en ese período. Cancelalos primero.";
   if (msg.includes("License number")) return "Ya existe un profesional con esa matrícula.";

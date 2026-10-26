@@ -1,7 +1,21 @@
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { adminApi } from "@/api/admin";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import {
+  Badge,
+  PageHeader,
+  Pagination,
+  SearchInput,
+  TableEmpty,
+  TableSkeleton,
+  Toolbar,
+} from "@/components/admin/ui";
+import { field, table } from "@/components/admin/styles";
+import { ORDER_STATUS, ORDER_STATUS_ORDER, ORDER_TONE, formatMoney, formatOrderDate } from "@/utils/orders";
+import { useDebounced } from "@/utils/useDebounced";
+import { cn } from "@/utils/cn";
 
 interface AdminOrder {
   id: string;
@@ -14,114 +28,146 @@ interface AdminOrder {
   created_at: string;
 }
 
-const statusOptions = [
-  { value: "pending", label: "Pendiente", color: "bg-yellow-100 text-yellow-800" },
-  { value: "confirmed", label: "Confirmado", color: "bg-blue-100 text-blue-800" },
-  { value: "processing", label: "Procesando", color: "bg-blue-100 text-blue-800" },
-  { value: "shipped", label: "Enviado", color: "bg-purple-100 text-purple-800" },
-  { value: "delivered", label: "Entregado", color: "bg-green-100 text-green-800" },
-  { value: "cancelled", label: "Cancelado", color: "bg-red-100 text-red-800" },
-];
+// Changes with irreversible side effects (stock, customer notice) need confirmation
+const CONFIRM_STATUSES = ["cancelled", "delivered", "refunded"];
 
 export default function AdminOrdersPage() {
-  const [page, setPage] = useState(1);
   const queryClient = useQueryClient();
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [pending, setPending] = useState<{ order: AdminOrder; status: string } | null>(null);
+  const debounced = useDebounced(search);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["admin", "orders", page],
-    queryFn: () => adminApi.listOrders({ page, per_page: 20 }).then((r) => r.data),
+  const params = { page, per_page: 20, search: debounced || undefined, status: status || undefined };
+  const { data, isLoading, isFetching, isError } = useQuery({
+    queryKey: ["admin", "orders", params],
+    queryFn: () => adminApi.listOrders(params).then((r) => r.data),
+    placeholderData: (prev) => prev,
   });
 
   const statusMutation = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: string }) =>
-      adminApi.updateOrderStatus(id, status),
-    onSuccess: () => {
+    mutationFn: ({ order, status }: { order: AdminOrder; status: string }) => adminApi.updateOrderStatus(order.id, status),
+    onSuccess: (_r, { order, status }) => {
       queryClient.invalidateQueries({ queryKey: ["admin", "orders"] });
-      toast.success("Estado actualizado");
+      queryClient.invalidateQueries({ queryKey: ["admin", "dashboard"] });
+      toast.success(`Pedido #${order.order_number}: ${ORDER_STATUS[status]?.label ?? status}`);
+      setPending(null);
+    },
+    onError: () => {
+      toast.error("No se pudo cambiar el estado");
+      setPending(null);
     },
   });
 
-  const getStatusStyle = (status: string) =>
-    statusOptions.find((s) => s.value === status)?.color || "bg-gray-100 text-gray-800";
+  const changeStatus = (order: AdminOrder, next: string) => {
+    if (next === order.status) return;
+    if (CONFIRM_STATUSES.includes(next)) setPending({ order, status: next });
+    else statusMutation.mutate({ order, status: next });
+  };
 
-  const getStatusLabel = (status: string) =>
-    statusOptions.find((s) => s.value === status)?.label || status;
+  const items: AdminOrder[] = data?.items ?? [];
 
   return (
-    <div className="p-8">
-      <h1 className="text-2xl font-bold text-white mb-6">Pedidos</h1>
+    <>
+      <PageHeader title="Pedidos" description="Todos los pedidos del marketplace. Cambiá el estado desde la tabla." />
 
-      <div className="bg-surface-800 rounded-xl border border-surface-600 overflow-x-auto">
-        <table className="w-full">
-          <thead className="bg-surface-700 border-b border-surface-600">
+      <Toolbar>
+        <SearchInput
+          value={search}
+          onChange={(v) => {
+            setSearch(v);
+            setPage(1);
+          }}
+          placeholder="Número, cliente o email"
+          label="Buscar pedidos"
+        />
+        <div className="w-44">
+          <label htmlFor="order-status-filter" className="sr-only">Filtrar por estado</label>
+          <select
+            id="order-status-filter"
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setPage(1);
+            }}
+            className={field}
+          >
+            <option value="">Todos los estados</option>
+            {ORDER_STATUS_ORDER.map((s) => (
+              <option key={s} value={s}>{ORDER_STATUS[s]?.label}</option>
+            ))}
+          </select>
+        </div>
+      </Toolbar>
+
+      <div className={table.wrapper}>
+        <table className={table.table}>
+          <thead className={table.thead}>
             <tr>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Pedido</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Cliente</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Total</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Estado</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase">Fecha</th>
-              <th className="px-6 py-3 text-xs font-medium text-gray-400 uppercase">Cambiar estado</th>
+              <th scope="col" className={table.th}>Pedido</th>
+              <th scope="col" className={table.th}>Cliente</th>
+              <th scope="col" className={table.th}>Estado</th>
+              <th scope="col" className={table.thRight}>Total</th>
+              <th scope="col" className={table.th}>Cambiar estado</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-surface-600">
-            {isLoading ? (
-              Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i} className="animate-pulse">
-                  {Array.from({ length: 6 }).map((_, j) => (
-                    <td key={j} className="px-6 py-4"><div className="h-4 bg-surface-600 rounded w-24" /></td>
-                  ))}
-                </tr>
-              ))
-            ) : data?.items?.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="px-6 py-12 text-center text-gray-500">No hay pedidos</td>
-              </tr>
-            ) : (
-              data?.items?.map((order: AdminOrder) => (
-                <tr key={order.id} className="hover:bg-surface-700">
-                  <td className="px-6 py-4 text-sm font-medium text-white">#{order.order_number}</td>
-                  <td className="px-6 py-4">
-                    <p className="text-sm text-gray-200">{order.user_name}</p>
-                    <p className="text-xs text-gray-500">{order.user_email}</p>
-                  </td>
-                  <td className="px-6 py-4 text-sm font-medium text-primary-600">
-                    ${Number(order.total).toLocaleString("es-AR")}
-                  </td>
-                  <td className="px-6 py-4">
-                    <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusStyle(order.status)}`}>
-                      {getStatusLabel(order.status)}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-sm text-gray-500">
-                    {new Date(order.created_at).toLocaleDateString("es-AR")}
-                  </td>
-                  <td className="px-6 py-4">
-                    <select
-                      value={order.status}
-                      onChange={(e) =>
-                        statusMutation.mutate({ id: order.id, status: e.target.value })
-                      }
-                      className="text-xs border border-surface-500 bg-surface-700 text-gray-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                    >
-                      {statusOptions.map((opt) => (
-                        <option key={opt.value} value={opt.value}>{opt.label}</option>
-                      ))}
-                    </select>
-                  </td>
-                </tr>
-              ))
+          <tbody className={cn(table.tbody, isFetching && !isLoading && "opacity-60")}>
+            {isLoading && <TableSkeleton cols={5} />}
+            {isError && <TableEmpty cols={5}>No se pudieron cargar los pedidos.</TableEmpty>}
+            {data && items.length === 0 && (
+              <TableEmpty cols={5}>{debounced || status ? "Ningún pedido coincide con el filtro." : "Todavía no hay pedidos."}</TableEmpty>
             )}
+            {items.map((order) => (
+              <tr key={order.id} className={table.tr}>
+                <td className={table.td}>
+                  <p className="whitespace-nowrap font-semibold text-white">#{order.order_number}</p>
+                  <p className="text-xs tabular-nums text-gray-400">{formatOrderDate(order.created_at)}</p>
+                </td>
+                <td className={table.td}>
+                  <p className="text-gray-200">{order.user_name ?? "—"}</p>
+                  <p className="text-xs text-gray-400">{order.user_email}</p>
+                </td>
+                <td className={table.td}>
+                  <Badge tone={ORDER_TONE[order.status]}>{ORDER_STATUS[order.status]?.label ?? order.status}</Badge>
+                </td>
+                <td className={table.tdNum}>{formatMoney(order.total)}</td>
+                <td className={table.td}>
+                  <label htmlFor={`status-${order.id}`} className="sr-only">Estado del pedido #{order.order_number}</label>
+                  <select
+                    id={`status-${order.id}`}
+                    value={order.status}
+                    disabled={statusMutation.isPending}
+                    onChange={(e) => changeStatus(order, e.target.value)}
+                    className={cn(field, "h-9 w-40")}
+                  >
+                    {ORDER_STATUS_ORDER.map((s) => (
+                      <option key={s} value={s}>{ORDER_STATUS[s]?.label}</option>
+                    ))}
+                  </select>
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
 
-      {data?.pagination && data.pagination.pages > 1 && (
-        <div className="flex justify-center gap-2 mt-6">
-          <button disabled={!data.pagination.has_prev} onClick={() => setPage(page - 1)} className="px-4 py-2 border border-surface-500 text-gray-300 rounded-lg text-sm disabled:opacity-50">Anterior</button>
-          <span className="px-4 py-2 text-sm text-gray-400">{data.pagination.page} / {data.pagination.pages}</span>
-          <button disabled={!data.pagination.has_next} onClick={() => setPage(page + 1)} className="px-4 py-2 border border-surface-500 text-gray-300 rounded-lg text-sm disabled:opacity-50">Siguiente</button>
-        </div>
+      <Pagination pagination={data?.pagination} onPage={setPage} />
+
+      {pending && (
+        <ConfirmDialog
+          title={`Marcar el pedido #${pending.order.order_number} como ${ORDER_STATUS[pending.status]?.label.toLowerCase()}`}
+          confirmLabel="Confirmar cambio"
+          danger={pending.status !== "delivered"}
+          isLoading={statusMutation.isPending}
+          onClose={() => setPending(null)}
+          onConfirm={() => statusMutation.mutate(pending)}
+        >
+          {pending.status === "delivered"
+            ? "Se descuenta el stock de forma definitiva y se le avisa al cliente por email."
+            : "El cliente recibe un aviso por email. Revisá que el cambio sea correcto antes de confirmarlo."}
+        </ConfirmDialog>
       )}
-    </div>
+    </>
   );
 }

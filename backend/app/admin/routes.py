@@ -2,6 +2,7 @@ from flask import Blueprint, request, jsonify
 
 from app.shared.decorators import admin_required
 from app.shared.pagination import paginate
+from app.shared.errors import AppError
 from app.admin.services import AdminService
 from app.users.services import UserService
 from app.users.schemas import address_schema, addresses_schema
@@ -36,10 +37,18 @@ def dashboard():
 
 
 # --- Users ---
+def _list_filters(*allowed_status: str) -> dict:
+    """Common list filters: free-text search (bounded) and an optional status."""
+    status = (request.args.get("status") or "").strip()
+    if status and status not in allowed_status:
+        raise AppError("Invalid status filter")
+    return {"search": (request.args.get("search") or "").strip()[:100], "status": status}
+
+
 @admin_bp.route("/users")
 @admin_required
 def list_users():
-    query = AdminService.list_users()
+    query = AdminService.list_users(**_list_filters("active", "inactive", "customer", "seller", "admin"))
     return jsonify(paginate(query, AdminUserSchema(many=True)))
 
 
@@ -100,7 +109,7 @@ def delete_user_address(user_id, address_id):
 @admin_bp.route("/products")
 @admin_required
 def list_products():
-    query = AdminService.list_all_products()
+    query = AdminService.list_all_products(**_list_filters("active", "inactive", "featured"))
     return jsonify(paginate(query, AdminProductSchema(many=True)))
 
 
@@ -137,7 +146,9 @@ def feature_product(product_id):
 @admin_bp.route("/orders")
 @admin_required
 def list_orders():
-    query = AdminService.list_all_orders()
+    query = AdminService.list_all_orders(
+        **_list_filters("pending", "confirmed", "processing", "shipped", "delivered", "cancelled", "refunded")
+    )
     return jsonify(paginate(query, AdminOrderSchema(many=True)))
 
 
@@ -153,7 +164,7 @@ def update_order_status(order_id):
 @admin_bp.route("/stores")
 @admin_required
 def list_stores():
-    query = AdminService.list_all_stores()
+    query = AdminService.list_all_stores(**_list_filters("active", "inactive"))
     return jsonify(paginate(query, AdminStoreSchema(many=True)))
 
 
@@ -183,7 +194,7 @@ def toggle_store(store_id):
 @admin_bp.route("/sellers")
 @admin_required
 def list_sellers():
-    query = AdminService.list_sellers()
+    query = AdminService.list_sellers(**_list_filters("approved", "pending"))
     return jsonify(paginate(query, AdminSellerSchema(many=True)))
 
 
@@ -254,6 +265,21 @@ def update_shipping_method(sm_id):
     data = AdminCreateShippingMethodSchema().load(request.get_json(), partial=True)
     sm = AdminService.update_shipping_method(sm_id, data)
     return jsonify(AdminShippingMethodSchema().dump(sm))
+
+
+@admin_bp.route("/stores/<store_id>/shipping", methods=["GET"])
+@admin_required
+def get_store_shipping(store_id):
+    return jsonify(AdminService.get_store_shipping(store_id))
+
+
+@admin_bp.route("/stores/<store_id>/shipping", methods=["PUT"])
+@admin_required
+def set_store_shipping(store_id):
+    from app.admin.schemas import StoreShippingConfigSchema
+
+    data = StoreShippingConfigSchema().load(request.get_json(silent=True) or {})
+    return jsonify(AdminService.set_store_shipping(store_id, data["methods"]))
 
 
 @admin_bp.route("/shipping-methods/<sm_id>", methods=["DELETE"])

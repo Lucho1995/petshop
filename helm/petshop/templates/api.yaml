@@ -15,6 +15,9 @@ spec:
       labels:
         app: petshop-api
     spec:
+      {{- if .Values.serviceAccount.create }}
+      serviceAccountName: {{ include "petshop.fullname" . }}
+      {{- end }}
       containers:
         - name: api
           image: {{ include "petshop.image" (dict "root" . "repository" .Values.api.repository) }}

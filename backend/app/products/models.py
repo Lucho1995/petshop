@@ -39,6 +39,10 @@ class Product(BaseModel):
     brand = db.Column(db.String(100))
     weight = db.Column(db.Float)
     weight_unit = db.Column(db.String(10), default="kg")
+    # Package size (cm) for volumetric weight; defaults apply when empty
+    length_cm = db.Column(db.Float)
+    width_cm = db.Column(db.Float)
+    height_cm = db.Column(db.Float)
 
     store = db.relationship("Store", back_populates="products")
     categories = db.relationship("Category", secondary=product_categories, backref="products")

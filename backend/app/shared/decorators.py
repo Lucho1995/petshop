@@ -28,5 +28,9 @@ def admin_required(fn):
     return roles_required("admin")(fn)
 
 
+def vet_required(fn):
+    return roles_required("vet")(fn)
+
+
 def seller_required(fn):
     return roles_required("seller", "admin")(fn)

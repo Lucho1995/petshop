@@ -2,6 +2,17 @@
 
 Marketplace especializado en mascotas. Arquitectura modular con Flask + React + PostgreSQL + Redis, desplegable en AWS (EKS).
 
+## Documentación
+
+| Documento | Contenido |
+|---|---|
+| [docs/FUNCIONALIDADES.md](docs/FUNCIONALIDADES.md) | Todo lo que hace hoy la tienda, el admin y los turnos |
+| [docs/PENDIENTES.md](docs/PENDIENTES.md) | Revisión de errores y seguridad, y pendientes priorizados |
+| [docs/PLAN-MASCOTAS.md](docs/PLAN-MASCOTAS.md) | Plan del módulo "Mis mascotas" |
+| [docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md) | Instructivo para publicar en AWS |
+| [docs/ARQUITECTURA-PAGOS-ENVIOS.md](docs/ARQUITECTURA-PAGOS-ENVIOS.md) | Propuesta para integrar pagos y envíos reales |
+| [docs/payments/](docs/payments/README.md) | Pagos: arquitectura, Stripe, MercadoPago |
+
 ## Stack
 
 | Layer | Technology |
@@ -258,6 +269,6 @@ The MCP config is already set in `.windsurf/mcp.json`. Restart Windsurf to pick 
 
 - **Modular Monolith**: Domain-driven modules ready for microservice extraction
 - **Provider Pattern (Payments)**: Abstract interface for MercadoPago, Stripe, future providers
-- **Adapter Pattern (Shipping)**: Pluggable integrations for OCA, Andreani, Correo Argentino
+- **Adapter Pattern (Shipping & Payments)**: independent domains, one package per carrier (`app/shipping/carriers/`) and per payment gateway (`app/payments/gateways/`), sharing only a technical HTTP toolkit (`app/shared/http/`)
 - **RBAC**: Role-based access control (customer, seller, admin)
 - **JWT**: Access + Refresh token strategy with automatic refresh on the frontend

@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Pencil, Trash2, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { adminApi } from "@/api/admin";
+import { paymentGatewaysApi } from "@/api/paymentGateways";
 import Button from "@/components/ui/Button";
 
 interface PaymentMethod {
@@ -18,6 +19,7 @@ interface PaymentMethod {
   max_amount: string | null;
   surcharge_percent: string;
   installments_available: number[];
+  account_id: string | null;
   created_at: string;
 }
 
@@ -33,6 +35,7 @@ const emptyForm = {
   max_amount: null as number | null,
   surcharge_percent: 0,
   installments_available: [1],
+  account_id: null as string | null,
 };
 
 export default function PaymentMethodsPage() {
@@ -41,6 +44,10 @@ export default function PaymentMethodsPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [installmentsInput, setInstallmentsInput] = useState("1");
+  const { data: gatewayAccounts } = useQuery({
+    queryKey: ["admin", "payment-gateways", "accounts"],
+    queryFn: () => paymentGatewaysApi.accounts().then((r) => r.data),
+  });
 
   const { data, isLoading } = useQuery({
     queryKey: ["admin", "payment-methods"],
@@ -89,6 +96,7 @@ export default function PaymentMethodsPage() {
       name: pm.name,
       description: pm.description || "",
       provider: pm.provider,
+      account_id: pm.account_id,
       icon_url: pm.icon_url || "",
       is_active: pm.is_active,
       sort_order: pm.sort_order,
@@ -119,9 +127,9 @@ export default function PaymentMethodsPage() {
   };
 
   return (
-    <div className="p-8">
+    <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-white">Medios de pago</h1>
+        <div><h1 className="text-2xl font-semibold tracking-tight text-white">Medios de pago</h1><p className="mt-1 text-sm text-gray-400">Formas de pago que ve el cliente en el checkout.</p></div>
         <Button onClick={() => { resetForm(); setShowForm(true); }}>
           <Plus className="w-4 h-4 mr-1" /> Crear
         </Button>
@@ -129,8 +137,8 @@ export default function PaymentMethodsPage() {
 
       {/* Form modal */}
       {showForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-surface-800 border border-surface-600 rounded-xl shadow-xl p-6 max-w-lg w-full mx-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-surface-800 border border-surface-600 rounded-2xl shadow-xl p-6 max-w-lg w-full mx-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-white">
                 {editingId ? "Editar medio de pago" : "Nuevo medio de pago"}
@@ -147,7 +155,7 @@ export default function PaymentMethodsPage() {
                     required
                     value={form.code}
                     onChange={(e) => setForm({ ...form, code: e.target.value })}
-                    className="w-full border border-surface-500 bg-surface-700 text-gray-200 rounded-lg px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-surface-600 bg-surface-800 px-3 py-2 text-sm text-gray-200 placeholder:text-gray-500 transition focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500"
                     placeholder="mercadopago"
                   />
                 </div>
@@ -157,7 +165,7 @@ export default function PaymentMethodsPage() {
                     required
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    className="w-full border border-surface-500 bg-surface-700 text-gray-200 rounded-lg px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-surface-600 bg-surface-800 px-3 py-2 text-sm text-gray-200 placeholder:text-gray-500 transition focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500"
                     placeholder="Mercado Pago"
                   />
                 </div>
@@ -167,7 +175,7 @@ export default function PaymentMethodsPage() {
                 <input
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  className="w-full border border-surface-500 bg-surface-700 text-gray-200 rounded-lg px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-surface-600 bg-surface-800 px-3 py-2 text-sm text-gray-200 placeholder:text-gray-500 transition focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -175,14 +183,30 @@ export default function PaymentMethodsPage() {
                   <label className="block text-sm font-medium text-gray-300 mb-1">Proveedor</label>
                   <select
                     value={form.provider}
-                    onChange={(e) => setForm({ ...form, provider: e.target.value })}
-                    className="w-full border border-surface-500 bg-surface-700 text-gray-200 rounded-lg px-3 py-2 text-sm"
+                    onChange={(e) => setForm({ ...form, provider: e.target.value, account_id: null })}
+                    className="w-full rounded-xl border border-surface-600 bg-surface-800 px-3 py-2 text-sm text-gray-200 placeholder:text-gray-500 transition focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500"
                   >
                     <option value="manual">Manual</option>
                     <option value="mercadopago">Mercado Pago</option>
                     <option value="stripe">Stripe</option>
                   </select>
                 </div>
+                {form.provider !== "manual" && (
+                  <div>
+                    <label htmlFor="pm-account" className="block text-sm font-medium text-gray-300 mb-1">Cuenta que cobra</label>
+                    <select
+                      id="pm-account"
+                      value={form.account_id ?? ""}
+                      onChange={(e) => setForm({ ...form, account_id: e.target.value || null })}
+                      className="w-full rounded-xl border border-surface-600 bg-surface-800 px-3 py-2 text-sm text-gray-200 transition focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500"
+                    >
+                      <option value="">Variables de entorno (legado)</option>
+                      {gatewayAccounts?.filter((a) => a.gateway === form.provider).map((a) => (
+                        <option key={a.id} value={a.id}>{a.name}{a.environment === "sandbox" ? " (pruebas)" : ""}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 <div>
                   <label className="block text-sm font-medium text-gray-300 mb-1">Recargo %</label>
                   <input
@@ -190,7 +214,7 @@ export default function PaymentMethodsPage() {
                     step="0.01"
                     value={form.surcharge_percent}
                     onChange={(e) => setForm({ ...form, surcharge_percent: Number(e.target.value) })}
-                    className="w-full border border-surface-500 bg-surface-700 text-gray-200 rounded-lg px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-surface-600 bg-surface-800 px-3 py-2 text-sm text-gray-200 placeholder:text-gray-500 transition focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
                 </div>
               </div>
@@ -201,7 +225,7 @@ export default function PaymentMethodsPage() {
                     type="number"
                     value={form.min_amount}
                     onChange={(e) => setForm({ ...form, min_amount: Number(e.target.value) })}
-                    className="w-full border border-surface-500 bg-surface-700 text-gray-200 rounded-lg px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-surface-600 bg-surface-800 px-3 py-2 text-sm text-gray-200 placeholder:text-gray-500 transition focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
                 </div>
                 <div>
@@ -210,7 +234,7 @@ export default function PaymentMethodsPage() {
                     type="number"
                     value={form.sort_order}
                     onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })}
-                    className="w-full border border-surface-500 bg-surface-700 text-gray-200 rounded-lg px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-surface-600 bg-surface-800 px-3 py-2 text-sm text-gray-200 placeholder:text-gray-500 transition focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
                 </div>
               </div>
@@ -221,7 +245,7 @@ export default function PaymentMethodsPage() {
                 <input
                   value={installmentsInput}
                   onChange={(e) => setInstallmentsInput(e.target.value)}
-                  className="w-full border border-surface-500 bg-surface-700 text-gray-200 rounded-lg px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-surface-600 bg-surface-800 px-3 py-2 text-sm text-gray-200 placeholder:text-gray-500 transition focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500"
                   placeholder="1, 3, 6, 12"
                 />
               </div>
@@ -248,17 +272,17 @@ export default function PaymentMethodsPage() {
       )}
 
       {/* Table */}
-      <div className="bg-surface-800 rounded-xl border border-surface-600 overflow-x-auto">
+      <div className="bg-surface-800 rounded-2xl border border-surface-600 overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="bg-surface-700 border-b border-surface-600">
+          <thead className="bg-surface-900 border-b border-surface-600">
             <tr>
-              <th className="text-left px-4 py-3 font-medium text-gray-400">Nombre</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-400">Código</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-400">Proveedor</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-400">Recargo</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-400">Cuotas</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-400">Estado</th>
-              <th className="text-right px-4 py-3 font-medium text-gray-400">Acciones</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-400 whitespace-nowrap">Nombre</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-400 whitespace-nowrap">Código</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-400 whitespace-nowrap">Proveedor</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-400 whitespace-nowrap">Recargo</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-400 whitespace-nowrap">Cuotas</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-400 whitespace-nowrap">Estado</th>
+              <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-400"><span className="sr-only">Acciones</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-surface-600">
@@ -299,7 +323,7 @@ export default function PaymentMethodsPage() {
                     <div className="flex items-center justify-end gap-1">
                       <button
                         onClick={() => openEdit(pm)}
-                        className="p-1.5 text-gray-500 hover:text-primary-600"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 transition hover:bg-surface-700 hover:text-primary-600"
                       >
                         <Pencil className="w-4 h-4" />
                       </button>
@@ -309,7 +333,7 @@ export default function PaymentMethodsPage() {
                             deleteMutation.mutate(pm.id);
                           }
                         }}
-                        className="p-1.5 text-gray-500 hover:text-red-400"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 transition hover:bg-surface-700 hover:text-red-400"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>

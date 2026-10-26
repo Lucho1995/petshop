@@ -49,6 +49,25 @@ class VeterinarianSchema(ma.Schema):
     schedules = fields.List(fields.Nested(ScheduleBlockSchema), dump_only=True)
 
 
+class AdminVeterinarianSchema(VeterinarianSchema):
+    """Admin view: adds booking stats used to decide deactivate vs delete."""
+
+    upcoming_appointments = fields.Method("get_upcoming")
+    total_appointments = fields.Method("get_total")
+    access_email = fields.Method("get_access_email")
+
+    def get_access_email(self, obj):
+        return obj.user.email if obj.user else None
+
+    def get_upcoming(self, obj):
+        from app.appointments.services import AppointmentService
+
+        return AppointmentService.upcoming_for_vet(obj.id).count()
+
+    def get_total(self, obj):
+        return Appointment.query.filter_by(vet_id=obj.id).count()
+
+
 class TimeOffSchema(ma.Schema):
     id = fields.String(dump_only=True)
     start_at = UTCDateTime(required=True)
@@ -81,6 +100,7 @@ class AppointmentSchema(ma.Schema):
     owner_name = fields.String()
     owner_phone = fields.String()
     owner_email = fields.String()
+    pet_id = fields.String()
     pet_name = fields.String()
     pet_type = fields.String()
     pet_breed = fields.String()
@@ -109,11 +129,20 @@ class BookAppointmentSchema(ma.Schema):
     owner_name = fields.String(required=True, validate=validate.Length(min=2, max=200))
     owner_phone = fields.String(required=True, validate=PHONE)
     owner_email = fields.Email(required=True, validate=validate.Length(max=255))
-    pet_name = fields.String(required=True, validate=validate.Length(min=1, max=100))
-    pet_type = fields.String(required=True, validate=validate.OneOf(Appointment.PET_TYPES))
+    # Either pick one of my pets (pet_id) or type the pet's data
+    pet_id = fields.String(allow_none=True, validate=validate.Length(max=36))
+    pet_name = fields.String(allow_none=True, validate=validate.Length(min=1, max=100))
+    pet_type = fields.String(allow_none=True, validate=validate.OneOf(Appointment.PET_TYPES))
     pet_breed = fields.String(allow_none=True, validate=validate.Length(max=100))
     pet_age_years = fields.Integer(allow_none=True, validate=validate.Range(min=0, max=50))
     reason = fields.String(allow_none=True, validate=validate.Length(max=1000))
+
+    @validates_schema
+    def require_pet(self, data, **kwargs):
+        if not data.get("pet_id"):
+            missing = {k: ["Missing data for required field."] for k in ("pet_name", "pet_type") if not data.get(k)}
+            if missing:
+                raise ValidationError(missing)
 
 
 class RescheduleSchema(ma.Schema):
@@ -135,6 +164,8 @@ class AdminUpdateAppointmentSchema(ma.Schema):
 
 veterinarian_schema = VeterinarianSchema()
 veterinarians_schema = VeterinarianSchema(many=True)
+admin_veterinarian_schema = AdminVeterinarianSchema()
+admin_veterinarians_schema = AdminVeterinarianSchema(many=True)
 schedule_blocks_schema = ScheduleBlockSchema(many=True)
 time_off_schema = TimeOffSchema()
 time_offs_schema = TimeOffSchema(many=True)
@@ -146,3 +177,12 @@ book_appointment_schema = BookAppointmentSchema()
 reschedule_schema = RescheduleSchema()
 cancel_schema = CancelSchema()
 admin_update_appointment_schema = AdminUpdateAppointmentSchema()
+
+
+class VetAccessSchema(ma.Schema):
+    email = fields.Email(required=True, validate=validate.Length(max=255))
+    # Required only when the email doesn't belong to an existing user
+    password = fields.String(load_default=None, validate=validate.Length(min=10, max=128))
+
+
+vet_access_schema = VetAccessSchema()

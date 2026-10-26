@@ -18,14 +18,26 @@ class PaymentMethod(BaseModel):
     surcharge_percent = db.Column(db.Numeric(5, 2), default=0)  # e.g., 5.00 = 5% surcharge
     installments_available = db.Column(db.JSON, default=list)  # [1, 3, 6, 12]
     config = db.Column(db.JSON, default=dict)  # provider-specific config
+    # Payment gateway account (credentials) used to charge with this method
+    account_id = db.Column(db.String(36), db.ForeignKey("payment_gateway_accounts.id"), index=True)
+    account = db.relationship("PaymentGatewayAccount")
 
     def __repr__(self):
         return f"<PaymentMethod {self.code}>"
 
 
 class ShippingMethod(BaseModel):
-    """Available shipping methods/carriers with pricing rules."""
+    """A shipping option the customer can pick (e.g. "Andreani a domicilio").
+
+    ``provider`` is the carrier that prices it (see app/shipping/carriers):
+    a shipping company that quotes through its API, or an internal rule
+    (``flat_rate``: configurable estimated price + zone surcharges;
+    ``store_pickup``: free pickup at the store). ``base_cost`` is always the
+    configurable estimate, also used when a carrier can't be reached.
+    """
     __tablename__ = "shipping_methods"
+
+    DELIVERY_TYPES = ("home", "branch", "store")
 
     code = db.Column(db.String(50), unique=True, nullable=False)  # standard, express, pickup, same_day
     name = db.Column(db.String(100), nullable=False)
@@ -39,8 +51,16 @@ class ShippingMethod(BaseModel):
     estimated_days_min = db.Column(db.Integer, default=1)
     estimated_days_max = db.Column(db.Integer, default=5)
     max_weight_kg = db.Column(db.Float, nullable=True)
-    zones = db.Column(db.JSON, default=list)  # list of zip code ranges or states
+    zones = db.Column(db.JSON, default=list)  # surcharges: [{name, states, zip_prefixes, extra_cost}]
     config = db.Column(db.JSON, default=dict)
+    provider = db.Column(db.String(50), default="flat_rate", nullable=False)
+    account_id = db.Column(db.String(36), db.ForeignKey("carrier_accounts.id"), index=True)  # platform contract
+    delivery_type = db.Column(db.String(10), default="home", nullable=False)  # home | branch | store
+    service_code = db.Column(db.String(50))  # carrier service/contract within the provider
+    markup_percent = db.Column(db.Numeric(5, 2), default=0, nullable=False)
+    markup_fixed = db.Column(db.Numeric(12, 2), default=0, nullable=False)
+    round_to = db.Column(db.Integer, default=0, nullable=False)  # round the final price up to a multiple (0 = no)
+    zones_only = db.Column(db.Boolean, default=False, nullable=False)  # only ships to the listed zones
 
     def calculate_cost(self, subtotal: float, weight_kg: float = 0) -> float:
         """Calculate shipping cost based on rules."""
@@ -50,6 +70,20 @@ class ShippingMethod(BaseModel):
 
     def __repr__(self):
         return f"<ShippingMethod {self.code}>"
+
+
+class StoreShippingMethod(BaseModel):
+    """Which shipping methods a store works with, optionally with its own contract."""
+    __tablename__ = "store_shipping_methods"
+    __table_args__ = (db.UniqueConstraint("store_id", "shipping_method_id", name="uq_store_shipping_method"),)
+
+    store_id = db.Column(db.String(36), db.ForeignKey("stores.id", ondelete="CASCADE"), nullable=False, index=True)
+    shipping_method_id = db.Column(db.String(36), db.ForeignKey("shipping_methods.id", ondelete="CASCADE"), nullable=False)
+    # The store's own credentials for the carrier; NULL = use the platform connection
+    account_id = db.Column(db.String(36), db.ForeignKey("carrier_accounts.id"))
+    is_active = db.Column(db.Boolean, default=True, nullable=False)
+
+    method = db.relationship("ShippingMethod")
 
 
 class Checkout(BaseModel):
@@ -79,6 +113,9 @@ class Checkout(BaseModel):
     total = db.Column(db.Numeric(12, 2), default=0)
 
     coupon_code = db.Column(db.String(50), nullable=True)
+    applied_promotions = db.Column(db.JSON, default=list)  # breakdown shown to the customer
+    # One chosen option per shipment group (store or warehouse), from signed quotes
+    shipping_selections = db.Column(db.JSON, default=list)
     notes = db.Column(db.Text, nullable=True)
 
     # Result

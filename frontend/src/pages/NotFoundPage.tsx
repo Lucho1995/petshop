@@ -17,7 +17,7 @@ export default function NotFoundPage({ homePath = "/home" }: Props) {
       <div className="mt-6 flex flex-wrap gap-3 justify-center">
         <Link
           to={homePath}
-          className="inline-flex items-center justify-center px-4 py-2 text-sm font-semibold rounded-lg bg-primary-600 text-black hover:bg-primary-700 transition"
+          className="inline-flex items-center justify-center px-4 py-2 text-sm font-semibold rounded-lg bg-primary-600 text-on-primary hover:bg-primary-700 transition"
         >
           Volver al inicio
         </Link>

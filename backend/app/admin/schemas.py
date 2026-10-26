@@ -10,6 +10,9 @@ class DashboardStatsSchema(Schema):
     pending_sellers = fields.Integer()
     revenue = fields.Float()
     orders_by_status = fields.Dict(keys=fields.String(), values=fields.Integer())
+    sales_by_day = fields.List(fields.Dict())
+    appointments_today = fields.Integer()
+    appointments_upcoming = fields.Integer()
 
 
 class AdminUserSchema(Schema):
@@ -47,6 +50,9 @@ class AdminProductSchema(Schema):
     brand = fields.String()
     weight = fields.Float()
     weight_unit = fields.String()
+    length_cm = fields.Float(allow_none=True, validate=validate.Range(min=0, max=500))
+    width_cm = fields.Float(allow_none=True, validate=validate.Range(min=0, max=500))
+    height_cm = fields.Float(allow_none=True, validate=validate.Range(min=0, max=500))
     is_active = fields.Boolean()
     is_featured = fields.Boolean()
     store_name = fields.Method("get_store_name")
@@ -65,6 +71,9 @@ class AdminUpdateProductSchema(Schema):
     brand = fields.String()
     weight = fields.Float()
     weight_unit = fields.String()
+    length_cm = fields.Float(allow_none=True, validate=validate.Range(min=0, max=500))
+    width_cm = fields.Float(allow_none=True, validate=validate.Range(min=0, max=500))
+    height_cm = fields.Float(allow_none=True, validate=validate.Range(min=0, max=500))
     is_featured = fields.Boolean()
 
 
@@ -98,6 +107,9 @@ class AdminStoreSchema(Schema):
     address = fields.String()
     latitude = fields.Float()
     longitude = fields.Float()
+    postal_code = fields.String()
+    province = fields.String()
+    city = fields.String()
     created_at = fields.DateTime(dump_only=True)
 
     def get_seller_name(self, obj):
@@ -111,6 +123,10 @@ class AdminUpdateStoreSchema(Schema):
     address = fields.String()
     latitude = fields.Float()
     longitude = fields.Float()
+    # Shipping origin
+    postal_code = fields.String(allow_none=True, validate=validate.Regexp(r"^([A-Za-z]?\d{4}[A-Za-z]{0,3})?$"))
+    province = fields.String(allow_none=True, validate=validate.Length(max=100))
+    city = fields.String(allow_none=True, validate=validate.Length(max=100))
 
 
 class AdminSellerSchema(Schema):
@@ -142,6 +158,7 @@ class AdminPaymentMethodSchema(Schema):
     max_amount = fields.Decimal(as_string=True, allow_none=True)
     surcharge_percent = fields.Decimal(as_string=True)
     installments_available = fields.List(fields.Integer())
+    account_id = fields.String(allow_none=True)
     created_at = fields.DateTime(dump_only=True)
 
 
@@ -157,6 +174,7 @@ class AdminCreatePaymentMethodSchema(Schema):
     max_amount = fields.Float(allow_none=True)
     surcharge_percent = fields.Float(load_default=0)
     installments_available = fields.List(fields.Integer(), load_default=[1])
+    account_id = fields.String(allow_none=True, validate=validate.Length(max=36))  # payment gateway account
 
 
 class AdminShippingMethodSchema(Schema):
@@ -174,14 +192,47 @@ class AdminShippingMethodSchema(Schema):
     estimated_days_max = fields.Integer()
     max_weight_kg = fields.Float(allow_none=True)
     zones = fields.List(fields.Dict())
+    provider = fields.String()
+    provider_label = fields.Method("get_provider_label")
+    account_id = fields.String(allow_none=True)
+    account_name = fields.Method("get_account_name")
+    delivery_type = fields.String()
+    service_code = fields.String(allow_none=True)
+    markup_percent = fields.Decimal(as_string=True)
+    markup_fixed = fields.Decimal(as_string=True)
+    round_to = fields.Integer()
+    zones_only = fields.Boolean()
     created_at = fields.DateTime(dump_only=True)
+
+    def get_provider_label(self, obj):
+        from app.shipping.carriers.registry import get_carrier_class
+
+        try:
+            return get_carrier_class(obj.provider).label
+        except KeyError:
+            return obj.provider
+
+    def get_account_name(self, obj):
+        from app.extensions import db
+        from app.shipping.models import CarrierAccount
+
+        account = db.session.get(CarrierAccount, obj.account_id) if obj.account_id else None
+        return account.name if account else None
 
 
 class AdminCreateShippingMethodSchema(Schema):
-    code = fields.String(required=True)
-    name = fields.String(required=True)
-    description = fields.String()
-    carrier = fields.String(required=True)
+    code = fields.String(required=True, validate=validate.Length(min=1, max=50))
+    name = fields.String(required=True, validate=validate.Length(min=1, max=100))
+    description = fields.String(allow_none=True, validate=validate.Length(max=300))
+    carrier = fields.String(load_default="own")
+    provider = fields.String(load_default="flat_rate", validate=validate.Length(max=50))
+    account_id = fields.String(allow_none=True, validate=validate.Length(max=36))
+    delivery_type = fields.String(load_default="home", validate=validate.OneOf(("home", "branch", "store")))
+    service_code = fields.String(allow_none=True, validate=validate.Length(max=50))
+    markup_percent = fields.Decimal(load_default=0, validate=validate.Range(min=0, max=500))
+    markup_fixed = fields.Decimal(load_default=0, validate=validate.Range(min=0))
+    round_to = fields.Integer(load_default=0, validate=validate.Range(min=0, max=100000))
+    zones_only = fields.Boolean(load_default=False)
     icon_url = fields.String()
     is_active = fields.Boolean(load_default=True)
     sort_order = fields.Integer(load_default=0)
@@ -218,3 +269,12 @@ class AdminShippingZoneSchema(Schema):
     states = fields.List(fields.String(validate=validate.Length(max=100)), load_default=list)
     zip_prefixes = fields.List(fields.String(validate=validate.Length(max=20)), load_default=list)
     extra_cost = fields.Float(load_default=0, validate=validate.Range(min=0))
+
+
+class StoreShippingLinkSchema(Schema):
+    shipping_method_id = fields.String(required=True, validate=validate.Length(max=36))
+    account_id = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=36))
+
+
+class StoreShippingConfigSchema(Schema):
+    methods = fields.List(fields.Nested(StoreShippingLinkSchema), required=True, validate=validate.Length(max=50))

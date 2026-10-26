@@ -49,7 +49,7 @@ export default function MyAppointmentsPage() {
         <h1 className="text-2xl font-bold text-white">Mis turnos</h1>
         <Link
           to="/turnos"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-600 text-black text-sm font-semibold hover:bg-primary-700 transition"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-600 text-on-primary text-sm font-semibold hover:bg-primary-700 transition"
         >
           <CalendarPlus className="w-4 h-4" aria-hidden="true" /> Nuevo turno
         </Link>

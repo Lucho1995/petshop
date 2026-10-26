@@ -18,7 +18,8 @@ export default function LoginPage() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const redirectTo = safeRedirect(searchParams.get("redirect"));
+  const requested = searchParams.get("redirect");
+  const redirectTo = safeRedirect(requested);
 
   useEffect(preloadRecaptcha, []);
 
@@ -27,8 +28,13 @@ export default function LoginPage() {
     try {
       const res = await authApi.login(data);
       dispatch(setCredentials(res.data));
+      const isAdmin = res.data.user.role === "admin";
+      const home = isAdmin ? "/admin" : res.data.user.role === "vet" ? "/veterinario" : "/";
       toast.success("Bienvenido!");
-      navigate(redirectTo);
+      // Explicit destination wins (admin pages only for admins); otherwise
+      // admins land on the dashboard, vets on their panel, everyone else on the storefront.
+      const wantsAdmin = redirectTo.startsWith("/admin");
+      navigate(requested && (!wantsAdmin || isAdmin) ? redirectTo : home, { replace: true });
     } catch (err) {
       const status = isAxiosError(err) ? err.response?.status : undefined;
       toast.error(

@@ -15,7 +15,10 @@ class Veterinarian(BaseModel):
     photo_url = db.Column(db.String(500))
     slot_minutes = db.Column(db.Integer, default=60, nullable=False)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
+    # Login for the vet panel (role "vet"). Optional: not every professional logs in.
+    user_id = db.Column(db.String(36), db.ForeignKey("users.id"), unique=True, index=True)
 
+    user = db.relationship("User")
     schedules = db.relationship(
         "VetSchedule",
         back_populates="vet",
@@ -103,6 +106,9 @@ class Appointment(BaseModel):
     owner_name = db.Column(db.String(200), nullable=False)
     owner_phone = db.Column(db.String(30), nullable=False)
     owner_email = db.Column(db.String(255), nullable=False)
+    # Optional link to the pet's profile. The pet_* columns below stay as a
+    # snapshot, so history doesn't change if the profile is edited later.
+    pet_id = db.Column(db.String(36), db.ForeignKey("pets.id", ondelete="SET NULL"), index=True)
     pet_name = db.Column(db.String(100), nullable=False)
     pet_type = db.Column(db.String(20), nullable=False)
     pet_breed = db.Column(db.String(100))
@@ -117,6 +123,7 @@ class Appointment(BaseModel):
 
     vet = db.relationship("Veterinarian")
     user = db.relationship("User")
+    pet = db.relationship("Pet")
 
     def __repr__(self):
         return f"<Appointment {self.code} {self.status}>"

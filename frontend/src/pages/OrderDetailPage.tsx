@@ -109,9 +109,9 @@ export default function OrderDetailPage() {
                   <div
                     className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium z-10 ${
                       isCurrent
-                        ? "bg-primary-600 text-black ring-4 ring-primary-100"
+                        ? "bg-primary-600 text-on-primary ring-4 ring-primary-100"
                         : isCompleted
-                        ? "bg-primary-600 text-black"
+                        ? "bg-primary-600 text-on-primary"
                         : "bg-surface-600 text-gray-500"
                     }`}
                   >

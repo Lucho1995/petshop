@@ -6,7 +6,7 @@ export interface User {
   last_name: string;
   phone?: string;
   avatar_url?: string;
-  role: "customer" | "seller" | "admin";
+  role: "customer" | "seller" | "admin" | "vet";
   is_active: boolean;
   is_verified: boolean;
 }
@@ -158,6 +158,7 @@ export interface OrderItem {
   unit_price: string;
   quantity: number;
   subtotal: string;
+  image_url?: string | null;
 }
 
 export interface Order {
@@ -173,6 +174,17 @@ export interface Order {
   notes?: string;
   items: OrderItem[];
   created_at: string;
+  shipping_address?: {
+    street: string;
+    number: string;
+    floor?: string | null;
+    apartment?: string | null;
+    city: string;
+    state: string;
+    zip_code: string;
+  } | null;
+  shipping_method?: { name: string; estimated_days_min: number; estimated_days_max: number } | null;
+  payment?: { method: string | null; code?: string | null; provider: string | null; status: string | null };
 }
 
 // --- Pagination ---
@@ -236,6 +248,11 @@ export interface Veterinarian {
   slot_minutes: number;
   is_active: boolean;
   schedules: ScheduleBlock[];
+  // admin only
+  upcoming_appointments?: number;
+  total_appointments?: number;
+  /** Login email for the vet panel, if the professional has access */
+  access_email?: string | null;
 }
 
 export interface TimeSlot {
@@ -260,6 +277,7 @@ export interface Appointment {
   start_at: string;
   end_at: string;
   status: AppointmentStatus;
+  pet_id: string | null;
   owner_name: string;
   owner_phone: string;
   owner_email: string;
@@ -284,8 +302,10 @@ export interface BookAppointmentPayload {
   owner_name: string;
   owner_phone: string;
   owner_email: string;
-  pet_name: string;
-  pet_type: PetType;
+  /** Pick one of my pets, or type pet_name/pet_type */
+  pet_id?: string | null;
+  pet_name?: string | null;
+  pet_type?: PetType | null;
   pet_breed?: string | null;
   pet_age_years?: number | null;
   reason?: string | null;
@@ -296,4 +316,306 @@ export interface TimeOff {
   start_at: string;
   end_at: string;
   reason: string | null;
+}
+
+// --- Promotions & coupons ---
+export type PromotionKind = "percentage" | "fixed" | "free_shipping" | "buy_x_pay_y" | "nth_unit" | "volume";
+export type PromotionScope = "all" | "products" | "categories" | "pet_types" | "stores";
+
+export interface PromotionSummary {
+  id: string;
+  name: string;
+  description: string | null;
+  kind: PromotionKind;
+  discount_value: string;
+  buy_quantity: number | null;
+  pay_quantity: number | null;
+  tiers: { min_quantity: number; percent: number }[];
+  same_product_only: boolean;
+  applies_to: PromotionScope;
+  target_names: string[];
+  min_purchase: string;
+  min_quantity: number;
+  max_discount: string | null;
+  first_purchase_only: boolean;
+  start_date: string;
+  end_date: string;
+}
+
+export type WalletStatus = "available" | "used" | "expired" | "exhausted" | "upcoming" | "not_eligible" | "inactive";
+
+export interface WalletCoupon {
+  code: string;
+  status: WalletStatus;
+  personal: boolean;
+  valid_until: string;
+  uses_left: number | null;
+  promotion: PromotionSummary;
+}
+
+export interface AppliedPromotion {
+  promotion_id: string;
+  name: string;
+  kind: PromotionKind;
+  target: "items" | "shipping";
+  amount: string;
+  coupon_code: string | null;
+}
+
+export interface AdminPromotion {
+  id: string;
+  name: string;
+  description: string | null;
+  discount_type: PromotionKind;
+  discount_value: string;
+  buy_quantity: number | null;
+  pay_quantity: number | null;
+  tiers: { min_quantity: number; percent: number }[];
+  same_product_only: boolean;
+  applies_to: PromotionScope;
+  target_ids: string[];
+  min_purchase: string;
+  min_quantity: number;
+  max_discount: string | null;
+  first_purchase_only: boolean;
+  start_date: string;
+  end_date: string;
+  is_active: boolean;
+  requires_coupon: boolean;
+  stackable: boolean;
+  priority: number;
+  usage_limit: number;
+  per_user_limit: number;
+  stats: { redemptions: number; total_discount: string; coupons: number };
+}
+
+export interface AdminCoupon {
+  id: string;
+  code: string;
+  usage_limit: number;
+  per_user_limit: number;
+  times_used: number;
+  is_active: boolean;
+  is_public: boolean;
+  user_email: string | null;
+  expires_at: string | null;
+  created_at: string;
+}
+
+// --- Pets ---
+
+export type PetSex = "male" | "female" | "unknown";
+export type PetStatus = "active" | "archived" | "deceased";
+
+export interface Pet {
+  id: string;
+  name: string;
+  species: PetType;
+  breed: string | null;
+  sex: PetSex;
+  birth_date: string | null;
+  birth_date_estimated: boolean;
+  age: { years: number; months: number } | null;
+  weight_kg: string | null;
+  color: string | null;
+  neutered: boolean | null;
+  microchip: string | null;
+  allergies: string | null;
+  conditions: string | null;
+  notes: string | null;
+  status: PetStatus;
+  photo_url: string | null;
+  next_appointment: { id: string; start_at: string; vet_name: string } | null;
+  created_at: string;
+}
+
+export type PetInput = Partial<Omit<Pet, "id" | "age" | "photo_url" | "next_appointment" | "created_at">> & {
+  name?: string;
+  species?: PetType;
+};
+
+// --- Vet panel / clinical records ---
+
+export type VaccinationKind = "vaccine" | "deworming_internal" | "deworming_external";
+
+export interface Vaccination {
+  id: string;
+  kind: VaccinationKind;
+  name: string;
+  applied_on: string;
+  next_due_on: string | null;
+  /** null: no next dose */
+  due_status: "ok" | "soon" | "overdue" | null;
+  batch: string | null;
+  notes: string | null;
+  veterinarian_id: string;
+  vet_name: string | null;
+  vet_license: string | null;
+  appointment_id: string | null;
+  created_at: string;
+}
+
+export type VaccinationInput = Partial<Pick<Vaccination, "kind" | "name" | "applied_on" | "next_due_on" | "batch" | "notes" | "appointment_id">>;
+
+export interface VetAppointment extends Appointment {
+  pet: Pick<Pet, "id" | "name" | "species" | "breed" | "age" | "birth_date_estimated" | "photo_url" | "allergies" | "conditions" | "status"> | null;
+}
+
+export interface VetPatientDetail {
+  pet: Pet;
+  owner: { name: string; email: string; phone: string | null };
+  vaccinations: Vaccination[];
+  appointments: VetAppointment[];
+}
+
+// --- Shipping quotes ---
+
+export type DeliveryType = "home" | "branch" | "store";
+
+export interface ShippingOption {
+  method_id: string;
+  name: string;
+  description: string | null;
+  carrier: string;
+  delivery_type: DeliveryType;
+  price: string;
+  days_min: number | null;
+  days_max: number | null;
+  /** true: the method's configured estimate (no live carrier price) */
+  estimated: boolean;
+  needs_branch: boolean;
+  pickup_address: string | null;
+  /** signed, short-lived: sent back to the checkout instead of a price */
+  token: string;
+}
+
+export interface ShippingGroup {
+  key: string;
+  label: string;
+  subtotal: string;
+  weight_kg: number;
+  items: { name: string; variant: string; quantity: number }[];
+  options: ShippingOption[];
+}
+
+export interface ShippingQuoteResponse {
+  destination: { postal_code: string; province: string | null };
+  groups: ShippingGroup[];
+}
+
+export interface ShippingBranch {
+  id: string;
+  name: string;
+  address: string;
+  city: string | null;
+  postal_code: string | null;
+  province: string | null;
+  hours: string | null;
+  token: string;
+}
+
+export interface ShippingSelection {
+  group_key: string;
+  group_label: string;
+  method_id: string;
+  method_name: string;
+  carrier: string;
+  delivery_type: DeliveryType;
+  price: string;
+  days_min: number | null;
+  days_max: number | null;
+  estimated: boolean;
+  branch: Omit<ShippingBranch, "token"> | null;
+  pickup_address: string | null;
+  postal_code: string;
+}
+
+// --- Third-party connections (admin): carriers and payment gateways ---
+
+/** A configuration field declared by a carrier or gateway (drives the admin form). */
+export interface ConfigFieldInfo {
+  key: string;
+  label: string;
+  type: "text" | "secret" | "number" | "boolean" | "select" | "url" | "textarea";
+  required: boolean;
+  help: string;
+  default: unknown;
+  options: { value: string; label: string }[];
+  placeholder: string;
+  secret: boolean;
+}
+
+/** Catalog entry of a carrier or payment gateway. */
+export interface ConnectorInfo {
+  key: string;
+  label: string;
+  description: string;
+  requires_account: boolean;
+  capabilities: string[];
+  fields: ConfigFieldInfo[];
+  delivery_types?: DeliveryType[];
+}
+
+interface ConnectionAccountBase {
+  id: string;
+  name: string;
+  environment: "sandbox" | "production";
+  store_id: string | null;
+  store_name: string | null;
+  settings: Record<string, string | boolean>;
+  /** masked values ("••••1234"), never the real secret */
+  secrets: Record<string, string>;
+  is_active: boolean;
+  last_check_at: string | null;
+  last_check_ok: boolean | null;
+  last_error: string | null;
+  updated_at: string;
+}
+
+export interface CarrierAccount extends ConnectionAccountBase {
+  carrier: string;
+}
+
+export interface PaymentGatewayAccount extends ConnectionAccountBase {
+  gateway: string;
+}
+
+export interface AdminShippingMethod {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  carrier: string;
+  is_active: boolean;
+  sort_order: number;
+  base_cost: string;
+  free_shipping_threshold: string | null;
+  estimated_days_min: number;
+  estimated_days_max: number;
+  max_weight_kg: number | null;
+  zones: Record<string, unknown>[];
+  provider: string;
+  provider_label: string;
+  account_id: string | null;
+  account_name: string | null;
+  delivery_type: DeliveryType;
+  service_code: string | null;
+  markup_percent: string;
+  markup_fixed: string;
+  round_to: number;
+  zones_only: boolean;
+}
+
+export interface StoreShippingConfig {
+  configured: boolean;
+  methods: {
+    shipping_method_id: string;
+    name: string;
+    provider: string;
+    delivery_type: DeliveryType;
+    default_account_id: string | null;
+    enabled: boolean;
+    account_id: string | null;
+  }[];
+  accounts: { id: string; name: string; provider: string; environment: string; store_id: string | null }[];
 }

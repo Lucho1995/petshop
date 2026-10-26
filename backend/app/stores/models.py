@@ -15,6 +15,10 @@ class Store(BaseModel):
 
     has_physical_store = db.Column(db.Boolean, default=False, nullable=False)
     address = db.Column(db.String(500))
+    # Shipping origin (carriers quote from here)
+    postal_code = db.Column(db.String(10))
+    province = db.Column(db.String(100))
+    city = db.Column(db.String(100))
     latitude = db.Column(db.Float)
     longitude = db.Column(db.Float)
 

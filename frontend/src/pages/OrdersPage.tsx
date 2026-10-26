@@ -2,16 +2,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Package, ChevronRight } from "lucide-react";
 import { ordersApi } from "@/api/orders";
-
-const statusLabels: Record<string, { label: string; color: string }> = {
-  pending: { label: "Pendiente", color: "bg-yellow-100 text-yellow-800" },
-  confirmed: { label: "Confirmado", color: "bg-blue-100 text-blue-800" },
-  processing: { label: "Procesando", color: "bg-blue-100 text-blue-800" },
-  shipped: { label: "Enviado", color: "bg-purple-100 text-purple-800" },
-  delivered: { label: "Entregado", color: "bg-green-100 text-green-800" },
-  cancelled: { label: "Cancelado", color: "bg-red-100 text-red-800" },
-  refunded: { label: "Reembolsado", color: "bg-gray-100 text-gray-800" },
-};
+import { ORDER_STATUS as statusLabels } from "@/utils/orders";
 
 export default function OrdersPage() {
   const { data, isLoading } = useQuery({
@@ -35,7 +26,7 @@ export default function OrdersPage() {
           <p className="text-gray-400 mt-2">Cuando realices una compra, tus pedidos aparecerán acá.</p>
           <Link
             to="/products"
-            className="inline-block mt-4 px-6 py-2 bg-primary-600 text-black font-semibold rounded-lg hover:bg-primary-700 transition"
+            className="inline-block mt-4 px-6 py-2 bg-primary-600 text-on-primary font-semibold rounded-lg hover:bg-primary-700 transition"
           >
             Ver productos
           </Link>

@@ -20,6 +20,9 @@ spec:
       labels:
         app: petshop-beat
     spec:
+      {{- if .Values.serviceAccount.create }}
+      serviceAccountName: {{ include "petshop.fullname" . }}
+      {{- end }}
       containers:
         - name: beat
           image: {{ include "petshop.image" (dict "root" . "repository" .Values.worker.repository) }}

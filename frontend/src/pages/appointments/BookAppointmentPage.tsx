@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
+import { motion } from "motion/react";
+import { ENTER } from "@/utils/motion";
 import toast from "react-hot-toast";
-import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Clock, RefreshCw } from "lucide-react";
+import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Clock, Plus, RefreshCw } from "lucide-react";
 import { appointmentsApi } from "@/api/appointments";
+import { petsApi } from "@/api/pets";
+import PetAvatar from "@/components/pets/PetAvatar";
 import { useAppSelector } from "@/store/hooks";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
@@ -19,7 +23,7 @@ import {
   formatTime,
   longDayLabel,
 } from "@/utils/appointments";
-import { loginUrlFor } from "@/utils/redirect";
+import { birthDateFromAge, petErrorMessage } from "@/utils/pets";
 import { cn } from "@/utils/cn";
 import type { BookAppointmentPayload, TimeSlot } from "@/types";
 
@@ -37,16 +41,30 @@ export default function BookAppointmentPage() {
   const { vetId = "" } = useParams();
   const [searchParams] = useSearchParams();
   const rescheduleId = searchParams.get("reschedule");
-  const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { isAuthenticated, user } = useAppSelector((s) => s.auth);
+  // Route is protected (see App.tsx): there is always a logged-in user here
+  const user = useAppSelector((s) => s.auth.user);
 
   const [weekStart, setWeekStart] = useState(clinicToday);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<TimeSlot | null>(null);
 
   const weekEnd = addDays(weekStart, DAYS_PER_PAGE - 1);
+
+  // Who the appointment is for: one of my pets, or "new" (type the data)
+  const { data: myPets } = useQuery({
+    queryKey: ["pets"],
+    queryFn: () => petsApi.list("active").then((r) => r.data.filter((p) => p.status === "active")),
+  });
+  const [petChoice, setPetChoice] = useState<string | null>(null);
+  const [savePet, setSavePet] = useState(true);
+  useEffect(() => {
+    if (!myPets || petChoice) return;
+    const requested = searchParams.get("pet");
+    setPetChoice(myPets.find((p) => p.id === requested)?.id ?? myPets[0]?.id ?? "new");
+  }, [myPets, petChoice, searchParams]);
+  const typingPet = petChoice === "new";
 
   const { data: vet, isError: vetError } = useQuery({
     queryKey: ["appointments", "vet", vetId],
@@ -63,7 +81,7 @@ export default function BookAppointmentPage() {
   const { data: rescheduling } = useQuery({
     queryKey: ["appointments", "detail", rescheduleId],
     queryFn: () => appointmentsApi.get(rescheduleId!).then((r) => r.data),
-    enabled: !!rescheduleId && isAuthenticated,
+    enabled: !!rescheduleId,
   });
 
   const days = useMemo(() => availability?.days ?? [], [availability]);
@@ -107,13 +125,54 @@ export default function BookAppointmentPage() {
   };
 
   const bookMutation = useMutation({
-    mutationFn: (payload: BookAppointmentPayload) => appointmentsApi.book(payload),
+    mutationFn: async (values: FormValues) => {
+      const base = {
+        vet_id: vetId,
+        start_at: selectedSlot!.start,
+        owner_name: values.owner_name,
+        owner_phone: values.owner_phone,
+        owner_email: values.owner_email,
+        reason: values.reason || null,
+      };
+      let petId = typingPet ? null : petChoice;
+      if (typingPet && savePet) {
+        try {
+          const age = values.pet_age_years === "" ? null : Number(values.pet_age_years);
+          const created = await petsApi.create({
+            name: values.pet_name ?? "",
+            species: values.pet_type ?? "other",
+            breed: values.pet_breed || null,
+            birth_date: age === null ? null : birthDateFromAge(age),
+            birth_date_estimated: age !== null,
+          });
+          petId = created.data.id;
+          // If booking fails now (slot taken), a retry reuses this pet instead of duplicating it
+          setPetChoice(petId);
+          queryClient.invalidateQueries({ queryKey: ["pets"] });
+        } catch (err) {
+          throw Object.assign(err as object, { petStep: true });
+        }
+      }
+      const payload: BookAppointmentPayload = petId
+        ? { ...base, pet_id: petId }
+        : {
+            ...base,
+            pet_name: values.pet_name,
+            pet_type: values.pet_type,
+            pet_age_years: values.pet_age_years === "" ? null : Number(values.pet_age_years),
+            pet_breed: values.pet_breed || null,
+          };
+      return appointmentsApi.book(payload);
+    },
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ["appointments"] });
       toast.success("¡Turno reservado!");
       navigate(`/mis-turnos/${res.data.id}?nuevo=1`);
     },
-    onError: onBookingError,
+    onError: (err) =>
+      (err as { petStep?: boolean }).petStep
+        ? toast.error(petErrorMessage(err, "No se pudo guardar la mascota"))
+        : onBookingError(err),
   });
 
   const rescheduleMutation = useMutation({
@@ -129,18 +188,7 @@ export default function BookAppointmentPage() {
   const onSubmit = (values: FormValues) => {
     if (!selectedSlot) return;
     // accept_policy is only a UI confirmation; it isn't sent to the API
-    bookMutation.mutate({
-      vet_id: vetId,
-      start_at: selectedSlot.start,
-      owner_name: values.owner_name,
-      owner_phone: values.owner_phone,
-      owner_email: values.owner_email,
-      pet_name: values.pet_name,
-      pet_type: values.pet_type,
-      pet_age_years: values.pet_age_years === "" ? null : Number(values.pet_age_years),
-      pet_breed: values.pet_breed || null,
-      reason: values.reason || null,
-    });
+    bookMutation.mutate(values);
   };
 
   if (vetError) {
@@ -236,14 +284,14 @@ export default function BookAppointmentPage() {
                       className={cn(
                         "flex flex-col items-center rounded-lg border py-2 px-1 text-center transition min-w-0",
                         active
-                          ? "border-primary-600 bg-primary-600 text-black"
+                          ? "border-primary-600 bg-primary-600 text-on-primary"
                           : "border-surface-600 text-gray-300 hover:border-primary-600",
                         free === 0 && "opacity-40 cursor-not-allowed hover:border-surface-600"
                       )}
                     >
                       <span className="text-[11px] uppercase">{label.weekday}</span>
                       <span className="text-lg font-bold leading-tight">{label.day}</span>
-                      <span className={cn("text-[10px] truncate max-w-full", active ? "text-black/70" : "text-gray-500")}>
+                      <span className={cn("text-[10px] truncate max-w-full", active ? "text-on-primary/70" : "text-gray-500")}>
                         {free ? (
                           <>
                             {free}
@@ -287,7 +335,7 @@ export default function BookAppointmentPage() {
                     className={cn(
                       "py-2 rounded-lg border text-sm font-medium transition",
                       active
-                        ? "border-primary-600 bg-primary-600 text-black"
+                        ? "border-primary-600 bg-primary-600 text-on-primary"
                         : "border-surface-500 text-gray-200 hover:border-primary-600"
                     )}
                   >
@@ -310,27 +358,22 @@ export default function BookAppointmentPage() {
               <Clock className="w-4 h-4" aria-hidden="true" /> Seleccioná un horario para continuar.
             </p>
           ) : (
-            <div className="rounded-lg bg-surface-700 p-3 mb-5 text-sm">
+            // Crossfade the summary when the chosen slot changes
+            <motion.div
+              key={selectedSlot.start}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0, transition: ENTER }}
+              className="rounded-lg bg-surface-700 p-3 mb-5 text-sm"
+              aria-live="polite"
+            >
               <p className="text-white font-medium">{formatLongDate(selectedSlot.start)}</p>
               <p className="text-gray-300">
                 {formatTime(selectedSlot.start)} a {formatTime(selectedSlot.end)} hs · {vet?.full_name}
               </p>
-            </div>
+            </motion.div>
           )}
 
-          {selectedSlot && !isAuthenticated && (
-            <div className="text-sm text-gray-300">
-              <p className="mb-3">Para reservar necesitás iniciar sesión. Tu selección no se reserva hasta confirmar.</p>
-              <Link
-                to={loginUrlFor(location.pathname + location.search)}
-                className="inline-flex items-center justify-center w-full px-4 py-2 rounded-lg bg-primary-600 text-black font-semibold hover:bg-primary-700 transition"
-              >
-                Ingresar para reservar
-              </Link>
-            </div>
-          )}
-
-          {selectedSlot && isAuthenticated && rescheduleId && (
+          {selectedSlot && rescheduleId && (
             <Button
               className="w-full"
               isLoading={rescheduleMutation.isPending}
@@ -340,7 +383,7 @@ export default function BookAppointmentPage() {
             </Button>
           )}
 
-          {selectedSlot && isAuthenticated && !rescheduleId && (
+          {selectedSlot && !rescheduleId && (
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
               <fieldset className="space-y-3">
                 <legend className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">Responsable</legend>
@@ -380,12 +423,49 @@ export default function BookAppointmentPage() {
               </fieldset>
 
               <fieldset className="space-y-3">
-                <legend className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">Mascota</legend>
+                <legend className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">¿Para quién es el turno?</legend>
+                {myPets && myPets.length > 0 && (
+                  <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Mascota">
+                    {myPets.map((pet) => (
+                      <button
+                        key={pet.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={petChoice === pet.id}
+                        onClick={() => setPetChoice(pet.id)}
+                        className={cn(
+                          "flex flex-col items-center gap-1 rounded-xl border p-2 text-center transition",
+                          petChoice === pet.id ? "border-primary-600 bg-primary-600/10" : "border-surface-600 hover:border-primary-600/60"
+                        )}
+                      >
+                        <PetAvatar pet={pet} className="h-12 w-12" />
+                        <span className="w-full truncate text-xs font-medium text-gray-200">{pet.name}</span>
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={typingPet}
+                      onClick={() => setPetChoice("new")}
+                      className={cn(
+                        "flex flex-col items-center gap-1 rounded-xl border border-dashed p-2 text-center transition",
+                        typingPet ? "border-primary-600 bg-primary-600/10" : "border-surface-500 hover:border-primary-600/60"
+                      )}
+                    >
+                      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-700 text-gray-400">
+                        <Plus className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <span className="text-xs font-medium text-gray-400">Otra</span>
+                    </button>
+                  </div>
+                )}
+                {typingPet && (
+                <>
                 <Input
                   id="pet_name"
                   label="Nombre"
                   {...register("pet_name", {
-                    required: "Ingresá el nombre de tu mascota",
+                    validate: (v) => !typingPet || !!v?.trim() || "Ingresá el nombre de tu mascota",
                     maxLength: { value: 100, message: "Máximo 100 caracteres" },
                   })}
                   error={errors.pet_name?.message}
@@ -395,7 +475,7 @@ export default function BookAppointmentPage() {
                     <label htmlFor="pet_type" className="block text-sm font-medium text-gray-300 mb-1">
                       Tipo
                     </label>
-                    <select id="pet_type" className={fieldClass} {...register("pet_type", { required: true })}>
+                    <select id="pet_type" className={fieldClass} {...register("pet_type")}>
                       {PET_TYPES.map((p) => (
                         <option key={p.value} value={p.value}>
                           {p.label}
@@ -423,6 +503,12 @@ export default function BookAppointmentPage() {
                   {...register("pet_breed", { maxLength: { value: 100, message: "Máximo 100 caracteres" } })}
                   error={errors.pet_breed?.message}
                 />
+                <label className="flex items-start gap-2 text-sm text-gray-300">
+                  <input type="checkbox" className="mt-1 accent-primary-600" checked={savePet} onChange={(e) => setSavePet(e.target.checked)} />
+                  <span>Guardar en <strong className="text-white">Mis mascotas</strong> para la próxima vez</span>
+                </label>
+                </>
+                )}
                 <div>
                   <label htmlFor="reason" className="block text-sm font-medium text-gray-300 mb-1">
                     Motivo de la consulta (opcional)

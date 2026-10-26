@@ -64,6 +64,54 @@ def _overlaps(a_start, a_end, b_start, b_end) -> bool:
 
 class VeterinarianService:
     @staticmethod
+    def grant_access(vet_id: str, email: str, password: str | None) -> Veterinarian:
+        """Give a professional a login for the vet panel (role "vet")."""
+        from app.auth.models import Role, User
+
+        vet = VeterinarianService.get(vet_id)
+        if vet.user_id:
+            raise ConflictError("This veterinarian already has access")
+        email = email.strip().lower()
+        user = User.query.filter_by(email=email).first()
+        if user:
+            if user.role and user.role.name in ("admin", "seller"):
+                raise AppError("That email belongs to an admin or seller account")
+            if Veterinarian.query.filter_by(user_id=user.id).first():
+                raise ConflictError("That user is already linked to another veterinarian")
+        elif not password:
+            raise AppError("Password is required for a new user")
+
+        role = Role.query.filter_by(name="vet").first()
+        if not role:
+            role = Role(name="vet", description="Veterinarian (clinic panel)")
+            db.session.add(role)
+            db.session.flush()
+        if not user:
+            user = User(email=email, first_name=vet.first_name, last_name=vet.last_name, role_id=role.id)
+            user.set_password(password)
+            db.session.add(user)
+            db.session.flush()
+        else:
+            user.role_id = role.id
+        vet.user_id = user.id
+        db.session.commit()
+        return vet
+
+    @staticmethod
+    def revoke_access(vet_id: str) -> Veterinarian:
+        """Unlink the login; the account goes back to a regular customer."""
+        from app.auth.models import Role
+
+        vet = VeterinarianService.get(vet_id)
+        if vet.user:
+            customer = Role.query.filter_by(name="customer").first()
+            if customer:
+                vet.user.role_id = customer.id
+        vet.user_id = None
+        db.session.commit()
+        return vet
+
+    @staticmethod
     def list_active():
         return (
             Veterinarian.query.filter_by(is_active=True)
@@ -119,6 +167,21 @@ class VeterinarianService:
                 )
         vet.is_active = active
         return vet.save()
+
+    @staticmethod
+    def delete(vet_id: str) -> None:
+        """Hard delete, only for vets without any appointment history.
+
+        Appointments are clinical/commercial records, so a vet who has any
+        (even cancelled ones) must be deactivated instead of deleted.
+        """
+        vet = VeterinarianService.get(vet_id)
+        total = Appointment.query.filter_by(vet_id=vet.id).count()
+        if total:
+            raise ConflictError(
+                f"The veterinarian has {total} appointment(s) on record; deactivate instead of deleting"
+            )
+        vet.delete()  # schedules and time off cascade
 
     @staticmethod
     def replace_schedule(vet_id: str, blocks: list[dict]) -> Veterinarian:
@@ -331,6 +394,10 @@ class AppointmentService:
         end = AvailabilityService.require_free_slot(vet, start)
         AppointmentService._check_user_conflicts(user_id, start, end)
 
+        pet = AppointmentService._pet_for_booking(user_id, data.get("pet_id"))
+        if pet:
+            data = {**data, **AppointmentService._pet_snapshot(pet)}
+
         appt = Appointment(
             code=AppointmentService._new_code(),
             vet_id=vet.id,
@@ -341,6 +408,7 @@ class AppointmentService:
             owner_name=data["owner_name"].strip(),
             owner_phone=data["owner_phone"].strip(),
             owner_email=data["owner_email"].strip().lower(),
+            pet_id=pet.id if pet else None,
             pet_name=data["pet_name"].strip(),
             pet_type=data["pet_type"],
             pet_breed=(data.get("pet_breed") or "").strip() or None,
@@ -352,6 +420,25 @@ class AppointmentService:
 
         emit(AppointmentBookedEvent(appointment_id=appt.id, user_id=user_id))
         return appt
+
+    @staticmethod
+    def _pet_for_booking(user_id: str, pet_id: str | None):
+        if not pet_id:
+            return None
+        from app.pets.models import Pet
+
+        pet = Pet.query.filter_by(id=pet_id, owner_id=user_id, status=Pet.Status.ACTIVE).first()
+        if not pet:
+            raise AppError("Invalid pet")
+        return pet
+
+    @staticmethod
+    def _pet_snapshot(pet) -> dict:
+        age = None
+        if pet.birth_date:
+            today = date.today()
+            age = today.year - pet.birth_date.year - ((today.month, today.day) < (pet.birth_date.month, pet.birth_date.day))
+        return {"pet_name": pet.name, "pet_type": pet.species, "pet_breed": pet.breed, "pet_age_years": age}
 
     @staticmethod
     def get_for_user(appointment_id: str, user_id: str) -> Appointment:

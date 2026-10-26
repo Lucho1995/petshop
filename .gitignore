@@ -25,6 +25,9 @@ frontend/dist/
 *.swo
 .DS_Store
 
+# Private uploads in development (pet photos)
+backend/instance/
+
 # Testing
 .coverage
 htmlcov/
@@ -39,3 +42,6 @@ htmlcov/
 
 # TypeScript
 *.tsbuildinfo
+
+# Local AI tooling (skills installed for development, not part of the app)
+.claude/

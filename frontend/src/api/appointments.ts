@@ -45,6 +45,10 @@ export const vetAdminApi = {
     client.post<Veterinarian>(`${BASE}/admin/veterinarians`, data),
   updateVet: (id: string, data: Record<string, unknown>) =>
     client.put<Veterinarian>(`${BASE}/admin/veterinarians/${id}`, data),
+  deleteVet: (id: string) => client.delete(`${BASE}/admin/veterinarians/${id}`),
+  grantAccess: (id: string, email: string, password?: string) =>
+    client.put<Veterinarian>(`${BASE}/admin/veterinarians/${id}/access`, { email, ...(password ? { password } : {}) }),
+  revokeAccess: (id: string) => client.delete<Veterinarian>(`${BASE}/admin/veterinarians/${id}/access`),
   setVetActive: (id: string, is_active: boolean) =>
     client.put<Veterinarian>(`${BASE}/admin/veterinarians/${id}/active`, { is_active }),
   replaceSchedule: (id: string, blocks: ScheduleBlock[]) =>

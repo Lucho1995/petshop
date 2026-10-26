@@ -2,7 +2,9 @@
 Seed script - Carga datos de ejemplo en la base de datos.
 Ejecutar: docker compose exec api python seed.py
 """
+import os
 import random
+import sys
 from decimal import Decimal
 
 from app import create_app
@@ -16,6 +18,11 @@ from app.orders.models import Order, OrderItem
 from app.reviews.models import Review
 from app.checkout.models import PaymentMethod, ShippingMethod
 from app.appointments.models import Veterinarian, VetSchedule
+
+# Demo data includes admin@petshop.com / admin123: never load it into production.
+if os.getenv("FLASK_ENV") == "production" and "--i-know-this-is-production" not in sys.argv:
+    sys.exit("seed.py loads demo users with known passwords. Refusing to run with FLASK_ENV=production. "
+             "Create the first admin with: flask create-admin --email <email>")
 
 app = create_app("development")
 
@@ -150,14 +157,18 @@ def seed():
         print("  ✓ 3 Sellers")
 
         # --- Stores ---
+        # (name, slug, description, shipping origin: postal code, province, city, physical store address)
         stores_data = [
-            ("PetWorld", "petworld", "Tu tienda de mascotas online #1 en Argentina"),
-            ("Mascotas Felices", "mascotas-felices", "Todo para el bienestar de tu mascota"),
-            ("Animal House", "animal-house", "Productos premium para animales de compañía"),
+            ("PetWorld", "petworld", "Tu tienda de mascotas online #1 en Argentina",
+             "1425", "Ciudad Autónoma de Buenos Aires", "CABA", "Av. Santa Fe 3253, CABA"),
+            ("Mascotas Felices", "mascotas-felices", "Todo para el bienestar de tu mascota",
+             "5000", "Córdoba", "Córdoba", None),
+            ("Animal House", "animal-house", "Productos premium para animales de compañía",
+             "2000", "Santa Fe", "Rosario", None),
         ]
 
         stores = []
-        for i, (name, slug, desc) in enumerate(stores_data):
+        for i, (name, slug, desc, postal, province, city, address) in enumerate(stores_data):
             store = Store.query.filter_by(slug=slug).first()
             if not store:
                 store = Store(
@@ -166,6 +177,11 @@ def seed():
                     slug=slug,
                     description=desc,
                     is_active=True,
+                    postal_code=postal,
+                    province=province,
+                    city=city,
+                    has_physical_store=address is not None,
+                    address=address,
                 )
                 db.session.add(store)
             stores.append(store)
@@ -332,7 +348,7 @@ def seed():
                 "weight": 0.5,
                 "is_featured": False,
                 "categories": ["higiene"],
-                "image": "https://images.unsplash.com/photo-1583337130417-13571ee35c19?w=600",
+                "image": None,  # no suitable photo yet; the UI shows a placeholder
                 "variants": [
                     ("SHAM-250", "250ml", Decimal("5900.00"), {"size": "250ml"}),
                     ("SHAM-500", "500ml", Decimal("8900.00"), {"size": "500ml"}),
@@ -351,7 +367,7 @@ def seed():
                 "weight": 4.5,
                 "is_featured": False,
                 "categories": ["transportadoras"],
-                "image": "https://images.unsplash.com/photo-1601758228041-f3b2795255f1?w=600",
+                "image": None,  # previous photo showed another store's brand
                 "variants": [
                     ("TRANS-S", "Small (hasta 5kg)", Decimal("22900.00"), {"size": "S"}),
                     ("TRANS-M", "Medium (hasta 10kg)", Decimal("29900.00"), {"size": "M"}),
@@ -388,7 +404,7 @@ def seed():
                 "weight": 2.0,
                 "is_featured": True,
                 "categories": ["accesorios"],
-                "image": "https://images.unsplash.com/photo-1585846416120-3a7354ed7d39?w=600",
+                "image": "https://images.unsplash.com/photo-1589924691995-400dc9ecc119?w=600",
                 "variants": [
                     ("COM-2L", "2 Litros (sin cámara)", Decimal("34900.00"), {"capacity": "2L"}),
                     ("COM-4L", "4 Litros (con cámara)", Decimal("54900.00"), {"capacity": "4L"}),
@@ -436,14 +452,15 @@ def seed():
                 db.session.flush()
 
                 # Image
-                img = ProductImage(
-                    product_id=product.id,
-                    url=pdata["image"],
-                    alt_text=pdata["name"],
-                    sort_order=0,
-                    is_primary=True,
-                )
-                db.session.add(img)
+                if pdata.get("image"):
+                    img = ProductImage(
+                        product_id=product.id,
+                        url=pdata["image"],
+                        alt_text=pdata["name"],
+                        sort_order=0,
+                        is_primary=True,
+                    )
+                    db.session.add(img)
 
                 # Variants + Inventory
                 for sku, vname, price, attrs in pdata["variants"]:
@@ -605,64 +622,57 @@ def seed():
         print(f"  ✓ {len(payment_methods_data)} Payment Methods")
 
         # --- Shipping Methods ---
+        # Carrier methods quote live once a connection (Admin > Integraciones) is
+        # attached; until then they charge their estimated price + zone surcharges.
+        surcharges = [
+            {"name": "Patagonia", "states": ["Chubut", "Santa Cruz", "Tierra del Fuego", "Río Negro", "Neuquén"],
+             "zip_prefixes": [], "extra_cost": 1800},
+            {"name": "Norte", "states": ["Jujuy", "Salta", "Formosa", "Chaco", "Misiones"], "zip_prefixes": [], "extra_cost": 1200},
+        ]
         shipping_methods_data = [
-            {
-                "code": "standard",
-                "name": "Envío estándar",
-                "description": "Entrega a domicilio",
-                "carrier": "correo_argentino",
-                "sort_order": 1,
-                "base_cost": Decimal("2500.00"),
-                "free_shipping_threshold": Decimal("50000.00"),
-                "estimated_days_min": 3,
-                "estimated_days_max": 5,
-                "max_weight_kg": 30.0,
-            },
-            {
-                "code": "express",
-                "name": "Envío express",
-                "description": "Entrega rápida a domicilio",
-                "carrier": "andreani",
-                "sort_order": 2,
-                "base_cost": Decimal("4500.00"),
-                "free_shipping_threshold": Decimal("80000.00"),
-                "estimated_days_min": 1,
-                "estimated_days_max": 2,
-                "max_weight_kg": 20.0,
-            },
-            {
-                "code": "same_day",
-                "name": "Envío en el día",
-                "description": "Solo CABA y GBA. Pedidos antes de las 12hs.",
-                "carrier": "own",
-                "sort_order": 3,
-                "base_cost": Decimal("6500.00"),
-                "free_shipping_threshold": None,
-                "estimated_days_min": 0,
-                "estimated_days_max": 0,
-                "max_weight_kg": 10.0,
-            },
-            {
-                "code": "pickup",
-                "name": "Retiro en sucursal",
-                "description": "Retirá gratis en nuestros puntos de entrega.",
-                "carrier": "oca",
-                "sort_order": 4,
-                "base_cost": Decimal("0"),
-                "free_shipping_threshold": None,
-                "estimated_days_min": 2,
-                "estimated_days_max": 4,
-                "max_weight_kg": 50.0,
-            },
+            {"code": "standard", "name": "Correo Argentino a domicilio", "carrier": "correo_argentino",
+             "provider": "correo_argentino", "delivery_type": "home", "sort_order": 1, "base_cost": Decimal("2800"),
+             "free_shipping_threshold": None, "estimated_days_min": 3, "estimated_days_max": 6, "zones": surcharges},
+            {"code": "express", "name": "Andreani a domicilio", "carrier": "andreani", "provider": "andreani",
+             "delivery_type": "home", "sort_order": 2, "base_cost": Decimal("4200"), "round_to": 100,
+             "estimated_days_min": 2, "estimated_days_max": 4, "zones": surcharges},
+            {"code": "andreani_branch", "name": "Andreani a sucursal", "carrier": "andreani", "provider": "andreani",
+             "delivery_type": "branch", "sort_order": 3, "base_cost": Decimal("3100"),
+             "estimated_days_min": 2, "estimated_days_max": 4, "zones": surcharges},
+            {"code": "same_day", "name": "Moto en el día (CABA y GBA)", "description": "Pedidos antes de las 12 hs.",
+             "carrier": "own", "provider": "flat_rate", "delivery_type": "home", "sort_order": 4,
+             "base_cost": Decimal("3500"), "estimated_days_min": 0, "estimated_days_max": 1, "zones_only": True,
+             "zones": [{"name": "CABA", "states": ["Ciudad Autónoma de Buenos Aires"], "zip_prefixes": [], "extra_cost": 0},
+                       {"name": "GBA", "states": [], "zip_prefixes": ["16", "17", "18", "19"], "extra_cost": 1500}]},
+            {"code": "pickup", "name": "Retiro en la tienda", "carrier": "own", "provider": "store_pickup",
+             "delivery_type": "store", "sort_order": 5, "base_cost": Decimal("0"),
+             "estimated_days_min": 1, "estimated_days_max": 2},
         ]
 
+        methods = {}
         for sm_data in shipping_methods_data:
             sm = ShippingMethod.query.filter_by(code=sm_data["code"]).first()
             if not sm:
                 sm = ShippingMethod(**sm_data)
                 db.session.add(sm)
+            methods[sm_data["code"]] = sm
+        db.session.flush()
+
+        # Which methods each store works with (e.g. Animal House only ships with Andreani)
+        from app.checkout.models import StoreShippingMethod
+
+        store_methods = {
+            "petworld": ["express", "andreani_branch", "standard", "same_day", "pickup"],
+            "mascotas-felices": ["express", "standard"],
+            "animal-house": ["express"],
+        }
+        for store in stores:
+            if StoreShippingMethod.query.filter_by(store_id=store.id).first():
+                continue
+            for code in store_methods.get(store.slug, []):
+                db.session.add(StoreShippingMethod(store_id=store.id, shipping_method_id=methods[code].id))
         db.session.commit()
-        print(f"  ✓ {len(shipping_methods_data)} Shipping Methods")
+        print(f"  ✓ {len(shipping_methods_data)} Shipping Methods (per-store availability)")
 
         # --- Veterinarians and weekly schedules (clinic local time) ---
         from datetime import time
@@ -701,6 +711,41 @@ def seed():
             db.session.add(vet)
         db.session.commit()
         print(f"  ✓ {len(vets_data)} Veterinarians")
+
+        # --- Promotions & coupons (examples of every kind) ---
+        from datetime import datetime, timedelta, timezone
+        from app.promotions.models import Promotion, Coupon
+
+        now = datetime.now(timezone.utc)
+        window = {"start_date": now - timedelta(days=1), "end_date": now + timedelta(days=60), "is_active": True}
+        promos = [
+            ({"name": "3x2 en juguetes", "discount_type": "buy_x_pay_y", "buy_quantity": 3, "pay_quantity": 2,
+              "applies_to": "categories", "target_ids": [categories["juguetes"].id],
+              "description": "Llevá 3 juguetes y pagá 2: el de menor precio es gratis."}, None),
+            ({"name": "2da unidad al 50% en alimentos", "discount_type": "nth_unit", "buy_quantity": 2,
+              "discount_value": Decimal("50"), "same_product_only": True,
+              "applies_to": "categories", "target_ids": [categories["alimentos"].id]}, None),
+            ({"name": "Más llevás, más ahorrás", "discount_type": "volume", "stackable": True,
+              "tiers": [{"min_quantity": 5, "percent": 5}, {"min_quantity": 10, "percent": 10}]}, None),
+            ({"name": "Envío gratis superando $60.000", "discount_type": "free_shipping",
+              "min_purchase": Decimal("60000")}, None),
+            ({"name": "Bienvenida 10%", "discount_type": "percentage", "discount_value": Decimal("10"),
+              "first_purchase_only": True, "max_discount": Decimal("15000"), "requires_coupon": True,
+              "description": "Para tu primera compra."}, ("BIENVENIDA10", True)),
+            ({"name": "$5.000 OFF en compras desde $40.000", "discount_type": "fixed",
+              "discount_value": Decimal("5000"), "min_purchase": Decimal("40000"), "requires_coupon": True},
+             ("PETS5000", True)),
+        ]
+        for data, coupon in promos:
+            if Promotion.query.filter_by(name=data["name"]).first():
+                continue
+            promo = Promotion(**window, **data)
+            db.session.add(promo)
+            db.session.flush()
+            if coupon:
+                db.session.add(Coupon(code=coupon[0], promotion_id=promo.id, is_public=coupon[1], per_user_limit=1))
+        db.session.commit()
+        print(f"  ✓ {len(promos)} Promotions")
 
         print("\n✅ Seed completado!")
         print("   - Admin: admin@petshop.com / admin123")

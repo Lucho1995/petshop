@@ -64,9 +64,17 @@ config:
   FLASK_ENV: production
   AWS_REGION: us-east-1
   AWS_S3_BUCKET: petshop-images
+  # Private bucket for pet photos/documents (never public). Required in production.
+  AWS_S3_PRIVATE_BUCKET: ""
   # Frontend and API share the ingress host, so no cross-origin access is
   # needed. Set to the frontend URL only if it is served from another domain.
   CORS_ORIGINS: ""
+  # Transactional email (order/appointment confirmations). "console" only logs.
+  MAIL_BACKEND: console
+  MAIL_SMTP_HOST: ""
+  MAIL_SMTP_PORT: "587"
+  MAIL_DEFAULT_SENDER: "PetShop <no-reply@petshop.com>"
+  MAIL_FRONTEND_URL: ""   # e.g. https://petshop.example.com (links inside emails)
 
 # Sensitive values. In production prefer External Secrets Operator /
 # Secrets Store CSI driver pointing at AWS Secrets Manager.
@@ -78,6 +86,18 @@ secrets:
   CELERY_BROKER_URL: ""
   CELERY_RESULT_BACKEND: ""
   RECAPTCHA_SECRET_KEY: ""
+  CREDENTIALS_ENCRYPTION_KEY: ""   # Fernet key that encrypts provider credentials (required)
+  STRIPE_SECRET_KEY: ""
+  STRIPE_WEBHOOK_SECRET: ""
+  MAIL_SMTP_USER: ""
+  MAIL_SMTP_PASSWORD: ""
+
+# Pod identity for the API / worker / beat. Point the annotation at an IAM role
+# (IRSA) allowed to read/write the S3 bucket (and read Secrets Manager if used).
+serviceAccount:
+  create: true
+  annotations: {}
+    # eks.amazonaws.com/role-arn: arn:aws:iam::<account-id>:role/petshop-app
 
 migrations:
   enabled: true           # runs `flask db upgrade` as a Helm hook on install/upgrade

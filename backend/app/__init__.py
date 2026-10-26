@@ -29,6 +29,10 @@ def create_app(config_name: str = "development") -> Flask:
     _register_error_handlers(app)
     _register_shell_context(app)
 
+    from app.cli import register_cli
+
+    register_cli(app)
+
     from app.celery_app import init_celery
 
     init_celery(app)
@@ -60,7 +64,7 @@ def _check_production_secrets(app: Flask, config_name: str) -> None:
     if config_name != "production":
         return
     insecure = [
-        key for key in ("SECRET_KEY", "JWT_SECRET_KEY")
+        key for key in ("SECRET_KEY", "JWT_SECRET_KEY", "CREDENTIALS_ENCRYPTION_KEY")
         if app.config.get(key) in INSECURE_SECRET_DEFAULTS
     ]
     if not app.config.get("RECAPTCHA_SECRET_KEY"):
@@ -110,6 +114,10 @@ def _register_blueprints(app: Flask) -> None:
     from app.admin.routes import admin_bp
     from app.checkout.routes import checkout_bp
     from app.appointments.routes import appointments_bp
+    from app.pets.routes import pets_bp
+    from app.vet.routes import vet_bp
+    from app.shipping.admin_routes import carriers_admin_bp
+    from app.payments.admin_routes import gateways_admin_bp
     from app.shared.uploads import uploads_bp
 
     prefix = "/api/v1"
@@ -131,6 +139,10 @@ def _register_blueprints(app: Flask) -> None:
     app.register_blueprint(admin_bp, url_prefix=f"{prefix}/admin")
     app.register_blueprint(checkout_bp, url_prefix=f"{prefix}/checkout")
     app.register_blueprint(appointments_bp, url_prefix=f"{prefix}/appointments")
+    app.register_blueprint(pets_bp, url_prefix=f"{prefix}/pets")
+    app.register_blueprint(vet_bp, url_prefix=f"{prefix}/vet")
+    app.register_blueprint(carriers_admin_bp, url_prefix=f"{prefix}/admin/carriers")
+    app.register_blueprint(gateways_admin_bp, url_prefix=f"{prefix}/admin/payment-gateways")
     app.register_blueprint(uploads_bp, url_prefix=f"{prefix}/uploads")
 
     @app.get(f"{prefix}/health")
